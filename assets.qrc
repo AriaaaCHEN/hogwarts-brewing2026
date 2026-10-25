@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>assets/data/recipes.json</file>
+        <file>assets/data/story.json</file>
+        <file>assets/data/characters.json</file>
+    </qresource>
+</RCC>
