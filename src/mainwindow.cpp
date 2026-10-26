@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include <QStackedWidget>
 #include <QPushButton>
+#include "gamedata.h"
 
 // 引入所有页面的头文件
 #include "pages/titlepage.h"
@@ -8,7 +9,7 @@
 #include "pages/storypage.h"
 #include "pages/brewingpage.h"
 #include "pages/dialogpage.h"
-#include "pages/introdialog.h" // 引入简介弹窗
+#include "pages/introdialog.h" 
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // 1. 核心要求：固定窗口大小 1280x720，去掉最大化按钮
@@ -20,7 +21,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_stack->setGeometry(0, 0, 1280, 720);
     setCentralWidget(m_stack);
 
-    // 3. 实例化页面
+    // 3. 实例化所有页面
     m_titlePage   = new TitlePage(this);
     m_sortingPage = new SortingPage(this);
     m_storyPage   = new StoryPage(this);
@@ -48,14 +49,26 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // 游戏简介 -> 弹出简介对话框
     connect(m_titlePage, &TitlePage::introClicked, this, [this]() {
         IntroDialog dlg(this);
-        dlg.exec(); // 模态运行
+        dlg.exec(); 
     });
 
     // 退出 -> 关闭程序
     connect(m_titlePage, &TitlePage::exitClicked, this, &QWidget::close);
 
     // ==========================================
-    // 5. 对接 B (BrewingPage) 的信号
+    // 5. 对接分院页 SortingPage 的信号
+    // ==========================================
+    connect(m_sortingPage, &SortingPage::finished, this, [this](const QString& house) {
+        // 玩家选完学院后，把学院名存入存档
+        GameData::instance().save().house = house;
+        GameData::instance().saveToDisk();
+        
+        // 直接进入任务一（taskId=1）
+        showBrewing(1); 
+    });
+
+    // ==========================================
+    // 6. 对接 B (BrewingPage) 的信号
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
         showStory("hermione_unlock"); 
@@ -69,14 +82,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         showDialog("hermione");
     });
 
-    // 6. 默认显示标题页
+    // 7. 默认显示标题页
     showTitle();
 }
 
 MainWindow::~MainWindow() {}
 
 // ==========================================
-// 7. 页面切换接口实现
+// 8. 页面切换接口实现
 // ==========================================
 void MainWindow::showTitle()   { m_stack->setCurrentWidget(m_titlePage); }
 void MainWindow::showSorting() { m_stack->setCurrentWidget(m_sortingPage); }
