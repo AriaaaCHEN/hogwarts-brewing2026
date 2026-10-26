@@ -16,17 +16,14 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
 
-    // 页面切换接口
     void showTitle();
     void showSorting();
     void showStory(const QString& nodeId);
-    void showBrewing(int taskId);
+    void showBrewing(int taskId); 
     void showDialog(const QString& charId);
 
 private:
     QStackedWidget *m_stack = nullptr;
-    
-    // 这 5 个页面指针就是在报错里缺失的
     TitlePage   *m_titlePage   = nullptr;
     SortingPage *m_sortingPage = nullptr;
     StoryPage   *m_storyPage   = nullptr;
