@@ -1,7 +1,8 @@
 #ifndef INTRODIALOG_H
 #define INTRODIALOG_H
-#include <QWidget>
-class IntroDialog : public QWidget {
+#include <QDialog>
+
+class IntroDialog : public QDialog {
     Q_OBJECT
 public:
     explicit IntroDialog(QWidget *parent = nullptr);

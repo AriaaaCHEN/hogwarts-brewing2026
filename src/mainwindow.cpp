@@ -1,22 +1,26 @@
 #include "mainwindow.h"
 #include <QStackedWidget>
-#include <QLabel>
 #include <QPushButton>
 
+// 引入所有页面的头文件
 #include "pages/titlepage.h"
 #include "pages/sortingpage.h"
 #include "pages/storypage.h"
 #include "pages/brewingpage.h"
 #include "pages/dialogpage.h"
+#include "pages/introdialog.h" // 引入简介弹窗
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+    // 1. 核心要求：固定窗口大小 1280x720，去掉最大化按钮
     setFixedSize(1280, 720);
     setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
 
+    // 2. 创建核心页面堆栈
     m_stack = new QStackedWidget(this);
     m_stack->setGeometry(0, 0, 1280, 720);
     setCentralWidget(m_stack);
 
+    // 3. 实例化页面
     m_titlePage   = new TitlePage(this);
     m_sortingPage = new SortingPage(this);
     m_storyPage   = new StoryPage(this);
@@ -29,11 +33,30 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_stack->addWidget(m_brewingPage);
     m_stack->addWidget(m_dialogPage);
 
-    QPushButton *testBtn = new QPushButton("点我测试跳到操作台", m_titlePage);
-    testBtn->setGeometry(540, 600, 200, 50);
-    connect(testBtn, &QPushButton::clicked, this, [this]() { showBrewing(1); });
+    // ==========================================
+    // 4. 对接 P1 标题页的按钮信号
+    // ==========================================
+    
+    // 开始游戏 -> 跳到分院页
+    connect(m_titlePage, &TitlePage::startClicked, this, &MainWindow::showSorting);
+    
+    // 继续游戏 -> 暂时先跳到操作台
+    connect(m_titlePage, &TitlePage::continueClicked, this, [this]() {
+        showBrewing(1); 
+    });
 
-    // 接 B 的信号
+    // 游戏简介 -> 弹出简介对话框
+    connect(m_titlePage, &TitlePage::introClicked, this, [this]() {
+        IntroDialog dlg(this);
+        dlg.exec(); // 模态运行
+    });
+
+    // 退出 -> 关闭程序
+    connect(m_titlePage, &TitlePage::exitClicked, this, &QWidget::close);
+
+    // ==========================================
+    // 5. 对接 B (BrewingPage) 的信号
+    // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
         showStory("hermione_unlock"); 
     });
@@ -46,16 +69,27 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         showDialog("hermione");
     });
 
+    // 6. 默认显示标题页
     showTitle();
 }
 
 MainWindow::~MainWindow() {}
 
+// ==========================================
+// 7. 页面切换接口实现
+// ==========================================
 void MainWindow::showTitle()   { m_stack->setCurrentWidget(m_titlePage); }
 void MainWindow::showSorting() { m_stack->setCurrentWidget(m_sortingPage); }
-void MainWindow::showStory(const QString& nodeId) { m_stack->setCurrentWidget(m_storyPage); }
+
+void MainWindow::showStory(const QString& nodeId) { 
+    m_stack->setCurrentWidget(m_storyPage); 
+}
+
 void MainWindow::showBrewing(int taskId) { 
     m_brewingPage->setupTask(taskId); 
     m_stack->setCurrentWidget(m_brewingPage); 
 }
-void MainWindow::showDialog(const QString& charId) { m_stack->setCurrentWidget(m_dialogPage); }
+
+void MainWindow::showDialog(const QString& charId) { 
+    m_stack->setCurrentWidget(m_dialogPage); 
+}
