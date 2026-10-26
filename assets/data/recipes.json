@@ -1,1 +1,27 @@
-{}
+{
+  "recipes": [
+    {
+      "id": "calming_draught",
+      "name": "舒缓宁神药剂",
+      "ingredients": [
+        {"id": "firefly_powder", "dose": 3}
+      ],
+      "minDose": 1,
+      "maxDose": 10,
+      "orderRequired": false,
+      "brewSeconds": 5
+    },
+    {
+      "id": "cure_for_boils",
+      "name": "治疗疖子药水",
+      "ingredients": [
+        {"id": "snake_fang", "dose": 3},
+        {"id": "porcupine_quill", "dose": 2}
+      ],
+      "minDose": 1,
+      "maxDose": 10,
+      "orderRequired": false,
+      "brewSeconds": 10
+    }
+  ]
+}
