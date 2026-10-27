@@ -30,5 +30,8 @@ private:
     StoryPage   *m_storyPage   = nullptr;
     BrewingPage *m_brewingPage = nullptr;
     DialogPage  *m_dialogPage  = nullptr;
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
 };
 #endif

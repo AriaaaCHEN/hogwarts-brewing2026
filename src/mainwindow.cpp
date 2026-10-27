@@ -1,6 +1,8 @@
 #include "mainwindow.h"
 #include <QStackedWidget>
 #include <QPushButton>
+#include <QKeyEvent>
+#include <QMessageBox>
 #include "gamedata.h"
 
 // 引入所有页面的头文件
@@ -12,8 +14,9 @@
 #include "pages/introdialog.h" 
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
-    // 1. 核心要求：固定窗口大小 1280x720，去掉最大化按钮
-    setFixedSize(1280, 720);
+    // 1. 核心要求：固定窗口大小全屏展示
+    // 全屏显示，但内部控件依然按 1280x720 坐标写
+    showFullScreen(); 
     setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
 
     // 2. 创建核心页面堆栈
@@ -105,7 +108,11 @@ void MainWindow::showTitle() {
     m_titlePage->refreshContinueState();
     m_stack->setCurrentWidget(m_titlePage); 
 }
-void MainWindow::showSorting() { m_stack->setCurrentWidget(m_sortingPage); }
+
+void MainWindow::showSorting() { 
+    m_sortingPage->resetQuiz(); // 每次进入分院页前，重置答题状态
+    m_stack->setCurrentWidget(m_sortingPage); 
+}
 
 void MainWindow::showStory(const QString& nodeId) { 
     m_storyPage->setNode(nodeId); // 把参数传进去
@@ -145,4 +152,20 @@ void MainWindow::continueGame() {
         // 极少数情况（文件损坏），当没存档处理，重新开始
         showSorting();
     }
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Escape) {
+        // 如果当前不在标题页，按 ESC 回标题页；如果在标题页，按 ESC 退出游戏
+        if (m_stack->currentWidget() == m_titlePage) {
+            int ret = QMessageBox::question(this, "退出", "确定要退出游戏吗？", 
+                                            QMessageBox::Yes | QMessageBox::No);
+            if (ret == QMessageBox::Yes) {
+                close();
+            }
+        } else {
+            showTitle(); // 从其他页面按 ESC 退回到标题页
+        }
+    }
+    QMainWindow::keyPressEvent(event);
 }

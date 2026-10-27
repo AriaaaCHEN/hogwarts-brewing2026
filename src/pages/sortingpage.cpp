@@ -143,16 +143,25 @@ void SortingPage::showResult() {
     int pR = (m_scoreR * 100) / total;
     int pH = (m_scoreH * 100) / total;
 
+        // 找出分数最高的学院
+    QString topHouseName = "格兰芬多";
+    int maxScore = m_scoreG;
+    if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = "斯莱特林"; }
+    if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = "拉文克劳"; }
+    if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = "赫奇帕奇"; }
+
     QString resultText = QString(
         "测试完成！\n\n"
         "格兰芬多：%1%\n"
         "斯莱特林：%2%\n"
         "拉文克劳：%3%\n"
         "赫奇帕奇：%4%\n\n"
-        "帽子说：你的心里 XX 占了最大一块，\n"
+        "帽子说：你的心里 %5 占了最大一块，\n"
         "但帽子最看重的，永远是你自己的选择。\n"
         "请点选你心仪的学院："
-    ).arg(pG).arg(pS).arg(pR).arg(pH);
+    ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName); // 把 %5 填进去
+
+    m_resultLabel->setText(resultText);
 
     m_resultLabel->setText(resultText);
 }
@@ -163,4 +172,12 @@ void SortingPage::onHouseClicked(const QString& house) {
 
     // 发信号通知 MainWindow 切页
     emit finished(house);
+}
+
+void SortingPage::resetQuiz() {
+    m_current = 0;
+    m_scoreG = 0; m_scoreS = 0; m_scoreR = 0; m_scoreH = 0;
+    m_quizWidget->show();
+    m_resultWidget->hide();
+    showQuestion(0); // 重新从第一题开始
 }

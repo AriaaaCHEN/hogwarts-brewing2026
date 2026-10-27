@@ -13,6 +13,7 @@ class SortingPage : public QWidget {
     Q_OBJECT
 public:
     explicit SortingPage(QWidget *parent = nullptr);
+    void resetQuiz();
 
 signals:
     void finished(const QString& house); // 选完学院发信号给 MainWindow
