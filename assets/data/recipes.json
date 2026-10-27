@@ -4,24 +4,52 @@
       "id": "calming_draught",
       "name": "舒缓宁神药剂",
       "ingredients": [
-        {"id": "firefly_powder", "dose": 3}
+        {"id": "firefly_powder", "dose": 3, "min": 3, "max": 3}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": false,
-      "brewSeconds": 5
+      "brewSeconds": 5,
+      "stir": 3
     },
     {
       "id": "cure_for_boils",
-      "name": "治疗疖子药水",
+      "name": "治疗疖子魔药",
       "ingredients": [
-        {"id": "snake_fang", "dose": 3},
-        {"id": "porcupine_quill", "dose": 2}
+        {"id": "snake_fang", "dose": 3, "min": 3, "max": 3},
+        {"id": "porcupine_quill", "dose": 2, "min": 2, "max": 2}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": false,
-      "brewSeconds": 10
+      "brewSeconds": 10,
+      "stir": 4
+    },
+    {
+      "id": "forgetting_potion",
+      "name": "遗忘魔药",
+      "ingredients": [
+        {"id": "nettle", "dose": 3, "min": 2, "max": 4},
+        {"id": "worm", "dose": 1, "min": 1, "max": 1}
+      ],
+      "minDose": 1,
+      "maxDose": 10,
+      "orderRequired": false,
+      "brewSeconds": 15,
+      "stir": 5
+    },
+    {
+      "id": "shrinking_solution",
+      "name": "伸缩魔药",
+      "ingredients": [
+        {"id": "asphodel_root", "dose": 2, "min": 2, "max": 2},
+        {"id": "wormwood", "dose": 2, "min": 1, "max": 2}
+      ],
+      "minDose": 1,
+      "maxDose": 10,
+      "orderRequired": true,
+      "brewSeconds": 20,
+      "stir": 7
     }
   ]
 }

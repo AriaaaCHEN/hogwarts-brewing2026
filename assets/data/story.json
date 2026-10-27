@@ -1,1 +1,267 @@
-{}
+{
+  "sorting_quiz": [
+    {
+      "question": "开学第一天早上，你最期待什么？",
+      "options": [
+        {"text": "去球场看魁地奇训练", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "在图书馆翻到一本禁书", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "和室友一起吃早餐交朋友", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "想想新学期怎么当上干部", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+      ]
+    },
+    {
+      "question": "半夜走廊传来一声怪响，你怎么办？",
+      "options": [
+        {"text": "抄起魔杖冲上去看", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "先记下位置，回去查书", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "叫上室友一起去", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "关紧门装睡，明早再说", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+      ]
+    },
+    {
+      "question": "魔药课上同学的坩埚炸了，你第一反应是？",
+      "options": [
+        {"text": "笑出声，再冲上去帮忙", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "先把自己的抹布递过去", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "记下他到底哪一步做错了", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "默默挪远点，别溅到自己", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+      ]
+    },
+    {
+      "question": "家养小精灵在你枕边留了块蛋糕，你怎么处理？",
+      "options": [
+        {"text": "一边吃一边给全屋人吹牛", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "研究一下配方是什么", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "分给身边的人一起吃", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "藏起来留到最馋的时候", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+      ]
+    },
+    {
+      "question": "考试周你熬夜复习，发现室友发烧了，你怎么办？",
+      "options": [
+        {"text": "背起他就去庞弗雷夫人那儿", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "翻魔药书，看自己能帮上什么", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "通宵照顾他，天亮帮他补重点", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "留杯热水，自己继续背题", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sorting_start",
+      "speaker": "分院帽",
+      "bg": "hall",
+      "lines": ["嗯……让我看看你心里在想什么。"]
+    },
+    {
+      "id": "sorting_result",
+      "speaker": "分院帽",
+      "lines": ["你的心里，{top_house} 占了最大一块。", "但帽子最看重的，永远是你自己的选择。"]
+    },
+    {
+      "id": "sorting_pick_g",
+      "speaker": "分院帽",
+      "lines": ["嗯……你很有勇气，适合格兰芬多。", "但我也看到你心里有一点好奇，一点不服输。", "你确定不去斯莱特林？那里也能出大人物的。"]
+    },
+    {
+      "id": "sorting_pick_s",
+      "speaker": "分院帽",
+      "lines": ["斯莱特林？好眼光，那里能出大人物。", "不过你心里那团火，地窖里可关不住。", "真的不再想想？"]
+    },
+    {
+      "id": "sorting_pick_r",
+      "speaker": "分院帽",
+      "lines": ["拉文克劳？聪明的选择。", "只是你那股热乎劲儿，鹰塔可装不下。", "确定不再想想？"]
+    },
+    {
+      "id": "sorting_pick_h",
+      "speaker": "分院帽",
+      "lines": ["赫奇帕奇？忠诚的人最难得。", "可你眼里的那点野心，獾窝里会憋坏的。", "确定吗？"]
+    },
+    {
+      "id": "sorting_done",
+      "speaker": "分院帽",
+      "lines": ["好——那就是{top_house}了！", "愿它为你骄傲。"]
+    },
+    {
+      "id": "hagrid_intro_1",
+      "speaker": "海格",
+      "lines": ["哦！你就是新来的那个。", "来，我给你念念这些都是啥——别碰那个，烫！"]
+    },
+    {
+      "id": "hagrid_intro_2",
+      "speaker": "海格",
+      "lines": ["哎呀，这个……", "算了，反正你也是新生，咱们一起琢磨琢磨。", "分院那晚你肯定睡不着。", "咱们做瓶舒缓宁神药剂，你自己喝。", "萤火虫粉，放三份。"]
+    },
+    {
+      "id": "hagrid_teach_stir",
+      "speaker": "海格",
+      "lines": ["开始冒泡了，好兆头。", "搅三下。跟我数——一，二，三。"]
+    },
+    {
+      "id": "hagrid_stir_stop",
+      "speaker": "海格",
+      "lines": ["停停停！够了够了！", "三下！我说的是三下！"]
+    },
+    {
+      "id": "hagrid_tut_fail",
+      "speaker": "海格",
+      "lines": ["哎哟，没事。坩埚没炸就是好事。", "别别别倒回去——哎已经倒了。", "行吧，这瓶算我的，你再来一瓶。"]
+    },
+    {
+      "id": "hagrid_tut_done",
+      "speaker": "海格",
+      "lines": ["……成了。你比我第一次强。", "喝了它，今晚好好睡。"]
+    },
+    {
+      "id": "task1_open",
+      "speaker": "海格",
+      "lines": ["帮我个忙。", "你看我这手，喂小龙的时候烫的。", "治疗疖子魔药，蛇牙三份，豪猪刺两份。", "记住，搅四下。"]
+    },
+    {
+      "id": "task1_done",
+      "speaker": "海格",
+      "lines": ["好孩子。", "这瓶药下去，手明天就能好利索。"]
+    },
+    {
+      "id": "hermione_meet_1",
+      "speaker": "旁白",
+      "lines": ["你抱着魔药走出教室，转角撞上一个抱书的女孩。"]
+    },
+    {
+      "id": "hermione_meet_2",
+      "speaker": "赫敏",
+      "lines": ["你走路不看路的吗？", "……等等，你是新生？你刚做完斯内普的任务？", "他居然没扣你分？"]
+    },
+    {
+      "id": "hermione_meet_3",
+      "speaker": "旁白",
+      "lines": ["她叫赫敏·格兰杰，一边捡书一边嘟囔。"]
+    },
+    {
+      "id": "hermione_meet_4",
+      "speaker": "赫敏",
+      "lines": ["算了，我请你喝杯黄油啤酒吧，就当……赔我书。"]
+    },
+    {
+      "id": "unlock_hint_hermione",
+      "speaker": "分院帽",
+      "lines": ["看来你已经逐渐适应霍格沃茨的生活了！", "你认识了一位新同学。", "以后想和他聊天，可以随时从人物列表中找到他。"]
+    },
+    {
+      "id": "task2_open",
+      "speaker": "海格",
+      "lines": ["手好多了。你那瓶魔药，管用。", "对了，隔壁班有个孩子，撞见巨怪那晚吓着了。", "一直睡不着，怪可怜的。", "荨麻两到四份，蠕虫只要一份，搅五下。"]
+    },
+    {
+      "id": "task2_rival_glance",
+      "speaker": "旁白",
+      "lines": ["一个斯莱特林同学路过，瞥了一眼你的坩埚。", "他什么也没说，走了。"]
+    },
+    {
+      "id": "task2_shrink_1",
+      "speaker": "旁白",
+      "lines": ["学院里有个大个子同学，总被人拿个子开玩笑。", "他嘴上不在乎，心里挺难受的。"]
+    },
+    {
+      "id": "task2_shrink_2",
+      "speaker": "学院同学",
+      "lines": ["你会做伸缩魔药吗？帮帮他。", "先水仙根，后艾草，搅七下——记住了？"]
+    },
+    {
+      "id": "task2_done_1",
+      "speaker": "旁白",
+      "lines": ["那个大个子喝下魔药，个头缩回了正常尺寸。"]
+    },
+    {
+      "id": "task2_done_2",
+      "speaker": "同学",
+      "lines": ["哈！终于不用低头进门了。"]
+    },
+    {
+      "id": "task2_done_3",
+      "speaker": "赫敏",
+      "lines": ["那个谁昨天做坏了三瓶，斯内普扣了他五分。", "你看，稳一点没坏处。"]
+    },
+    {
+      "id": "unlock_hint_house",
+      "speaker": "分院帽",
+      "lines": ["看来你已经逐渐适应霍格沃茨的生活了！", "你又认识了一位同学院的同学。", "想聊天的时候，随时去人物列表找他。"]
+    },
+    {
+      "id": "house_first_g",
+      "speaker": "学院同学",
+      "lines": ["可算来了！走走走，带你看球场！"]
+    },
+    {
+      "id": "house_first_s",
+      "speaker": "学院同学",
+      "lines": ["哦，同学院的？", "……但愿你熬魔药别拖后腿。"]
+    },
+    {
+      "id": "house_first_r",
+      "speaker": "学院同学",
+      "lines": ["你分院测了几道全对？我统计一下。"]
+    },
+    {
+      "id": "house_first_h",
+      "speaker": "学院同学",
+      "lines": ["给你留了块蛋糕，趁热。"]
+    },
+    {
+      "id": "brew_calm",
+      "speaker": "海格",
+      "lines": ["搅三下，慢慢来。"]
+    },
+    {
+      "id": "brew_boil_cure",
+      "speaker": "海格",
+      "lines": ["别搅太快，一下是一下。"]
+    },
+    {
+      "id": "brew_forget",
+      "speaker": "赫敏",
+      "lines": ["慢一点，急不得。"]
+    },
+    {
+      "id": "brew_shrinking",
+      "speaker": "赫敏",
+      "lines": ["先水仙根，后艾草，搅够七下。"]
+    },
+    {
+      "id": "fail_task1",
+      "speaker": "海格",
+      "lines": ["配方再念一遍？不丢人。"]
+    },
+    {
+      "id": "fail_task2",
+      "speaker": "旁白",
+      "lines": ["（远处传来一声轻哼。）"]
+    },
+    {
+      "id": "ending_1",
+      "speaker": "旁白",
+      "lines": ["学期最后一天，你路过海格的小屋。"]
+    },
+    {
+      "id": "ending_2",
+      "speaker": "海格",
+      "lines": ["等等——"]
+    },
+    {
+      "id": "ending_3",
+      "speaker": "旁白",
+      "lines": ["他往你手里塞了个小瓶子。"]
+    },
+    {
+      "id": "ending_4",
+      "speaker": "海格",
+      "lines": ["这是你自己做的第一瓶，我一直留着。", "下学期见。"]
+    },
+    {
+      "id": "ending_credit",
+      "speaker": "旁白",
+      "lines": ["你的霍格沃茨一年级，才刚刚开始。"]
+    }
+  ]
+}
