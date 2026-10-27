@@ -160,7 +160,6 @@ void SortingPage::showResult() {
 void SortingPage::onHouseClicked(const QString& house) {
     // 把学院名写进存档
     GameData::instance().save().house = house;
-    GameData::instance().saveToDisk();
 
     // 发信号通知 MainWindow 切页
     emit finished(house);

@@ -5,5 +5,6 @@ class StoryPage : public QWidget {
     Q_OBJECT
 public:
     explicit StoryPage(QWidget *parent = nullptr);
+    void setNode(const QString& nodeId);
 };
 #endif

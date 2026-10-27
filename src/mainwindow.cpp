@@ -69,7 +69,18 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // 6. 对接 B (BrewingPage) 的信号
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        showStory("hermione_unlock"); 
+        // 根据完成的任务 ID，跳到不同的剧情节点
+        if (taskId == 0) {
+            showStory("hagrid_end_tutorial"); // 教程做完，海格说话
+        } else if (taskId == 1) {
+            showStory("hermione_unlock");     // 任务一做完，赫敏撞你
+        } else if (taskId == 2) {
+            showStory("house_friend_unlock"); // 任务二做完，学院同学
+        }
+        
+        // 存档推进
+        GameData::instance().save().currentTask = taskId + 1;
+        GameData::instance().saveToDisk();
     });
 
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, &MainWindow::showTitle);
@@ -97,6 +108,7 @@ void MainWindow::showTitle() {
 void MainWindow::showSorting() { m_stack->setCurrentWidget(m_sortingPage); }
 
 void MainWindow::showStory(const QString& nodeId) { 
+    m_storyPage->setNode(nodeId); // 把参数传进去
     m_stack->setCurrentWidget(m_storyPage); 
 }
 
@@ -106,6 +118,7 @@ void MainWindow::showBrewing(int taskId) {
 }
 
 void MainWindow::showDialog(const QString& charId) { 
+    m_dialogPage->setCharacter(charId); // 把参数传进去
     m_stack->setCurrentWidget(m_dialogPage); 
 }
 
