@@ -41,10 +41,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     // 开始游戏 -> 跳到分院页
     connect(m_titlePage, &TitlePage::startClicked, this, &MainWindow::showSorting);
     
-    // 继续游戏 -> 暂时先跳到操作台
-    connect(m_titlePage, &TitlePage::continueClicked, this, [this]() {
-        showBrewing(1); 
-    });
+    // 继续游戏 -> 调用 continueGame 恢复进度
+    connect(m_titlePage, &TitlePage::continueClicked, this, &MainWindow::continueGame);
 
     // 游戏简介 -> 弹出简介对话框
     connect(m_titlePage, &TitlePage::introClicked, this, [this]() {
@@ -91,7 +89,11 @@ MainWindow::~MainWindow() {}
 // ==========================================
 // 8. 页面切换接口实现
 // ==========================================
-void MainWindow::showTitle()   { m_stack->setCurrentWidget(m_titlePage); }
+void MainWindow::showTitle() { 
+    // 每次切回标题页，都重新检查一下是否有存档，决定按钮灰不灰
+    m_titlePage->refreshContinueState();
+    m_stack->setCurrentWidget(m_titlePage); 
+}
 void MainWindow::showSorting() { m_stack->setCurrentWidget(m_sortingPage); }
 
 void MainWindow::showStory(const QString& nodeId) { 
@@ -105,4 +107,29 @@ void MainWindow::showBrewing(int taskId) {
 
 void MainWindow::showDialog(const QString& charId) { 
     m_stack->setCurrentWidget(m_dialogPage); 
+}
+
+void MainWindow::continueGame() {
+    // 1. 从本地读档
+    if (GameData::instance().loadFromDisk()) {
+        int task = GameData::instance().save().currentTask;
+        QString house = GameData::instance().save().house;
+        
+        qDebug() << "成功读取存档，学院:" << house << " 当前任务:" << task;
+
+        // 2. 根据进度跳到对应页面
+        if (task == 0) {
+            // 教程还没做完，直接进操作台教程（taskId = 0）
+            showBrewing(0);
+        } else if (task == 1 || task == 2) {
+            // 已经在做任务一或任务二了，跳到操作台（taskId = 1 或 2）
+            showBrewing(task);
+        } else {
+            // 结局（task == 3），跳剧情
+            showStory("ending");
+        }
+    } else {
+        // 极少数情况（文件损坏），当没存档处理，重新开始
+        showSorting();
+    }
 }

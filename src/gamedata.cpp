@@ -152,3 +152,34 @@ bool GameData::hasSave() {
     
     return doc.object().contains("house"); // 检查关键字段是否存在
 }
+
+bool GameData::loadFromDisk() {
+    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
+    QFile file(savePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false; // 没有存档文件
+    }
+
+    QJsonParseError parseError;
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    file.close();
+
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        return false; // 文件损坏
+    }
+
+    QJsonObject obj = doc.object();
+    
+    // 恢复数据
+    m_save.house = obj.value("house").toString();
+    m_save.currentTask = obj.value("currentTask").toInt(0);
+    m_save.stars = obj.value("stars").toInt(0);
+    
+    m_save.unlockedChars.clear();
+    QJsonArray charArray = obj.value("unlockedChars").toArray();
+    for (const QJsonValue &c : charArray) {
+        m_save.unlockedChars.append(c.toString());
+    }
+
+    return true;
+}

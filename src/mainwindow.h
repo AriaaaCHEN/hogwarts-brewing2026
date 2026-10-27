@@ -21,6 +21,7 @@ public:
     void showStory(const QString& nodeId);
     void showBrewing(int taskId); 
     void showDialog(const QString& charId);
+    void continueGame(); // 恢复存档并跳转
 
 private:
     QStackedWidget *m_stack = nullptr;
