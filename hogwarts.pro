@@ -3,6 +3,8 @@ CONFIG   += c++17
 TARGET   = hogwarts-brewing
 TEMPLATE = app
 
+INCLUDEPATH += $$PWD/src
+
 SOURCES += main.cpp \
     src/mainwindow.cpp \
     src/gamedata.cpp \
