@@ -8,6 +8,7 @@ INCLUDEPATH += $$PWD/src
 SOURCES += main.cpp \
     src/mainwindow.cpp \
     src/gamedata.cpp \
+    src/pages/sortinghatpage.cpp \
     src/pages/titlepage.cpp \
     src/pages/introdialog.cpp \
     src/pages/sortingpage.cpp \
@@ -18,6 +19,7 @@ SOURCES += main.cpp \
 HEADERS += \
     src/mainwindow.h \
     src/gamedata.h \
+    src/pages/sortinghatpage.h \
     src/pages/titlepage.h \
     src/pages/introdialog.h \
     src/pages/sortingpage.h \

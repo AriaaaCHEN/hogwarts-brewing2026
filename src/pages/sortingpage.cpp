@@ -7,6 +7,13 @@
 #include <QResizeEvent>
 #include <QPalette>
 #include <QStringList>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonValue>
+#include <QJsonParseError>
+#include <QDebug>
 
 #include "../gamedata.h"
 
@@ -356,57 +363,158 @@ void SortingPage::onOptionClicked(int optionIdx)
     showQuestion(m_current + 1);
 }
 
+
 void SortingPage::showResult()
 {
+    // 切换到结果页面
     m_quizWidget->hide();
     m_resultWidget->show();
 
-    // 计算百分比
-    int total = m_scoreG + m_scoreS + m_scoreR + m_scoreH;
+    // ================= 1. 计算学院百分比 =================
 
-    if (total == 0) {
-        total = 1;
-    }
+    const int total = qMax(
+        1,
+        m_scoreG + m_scoreS + m_scoreR + m_scoreH
+        );
 
-    int pG = (m_scoreG * 100) / total;
-    int pS = (m_scoreS * 100) / total;
-    int pR = (m_scoreR * 100) / total;
-    int pH = (m_scoreH * 100) / total;
+    const int pG = m_scoreG * 100 / total;
+    const int pS = m_scoreS * 100 / total;
+    const int pR = m_scoreR * 100 / total;
+    const int pH = m_scoreH * 100 / total;
 
-    // 找出分数最高的学院
-    QString topHouseName = "格兰芬多";
+    // ================= 2. 计算最高学院 =================
+
+    QString topHouseName = QStringLiteral("格兰芬多");
     int maxScore = m_scoreG;
 
     if (m_scoreS > maxScore) {
         maxScore = m_scoreS;
-        topHouseName = "斯莱特林";
+        topHouseName = QStringLiteral("斯莱特林");
     }
 
     if (m_scoreR > maxScore) {
         maxScore = m_scoreR;
-        topHouseName = "拉文克劳";
+        topHouseName = QStringLiteral("拉文克劳");
     }
 
     if (m_scoreH > maxScore) {
         maxScore = m_scoreH;
-        topHouseName = "赫奇帕奇";
+        topHouseName = QStringLiteral("赫奇帕奇");
     }
 
-    QString resultText = QString(
-                             "测试完成！\n\n"
-                             "格兰芬多：%1%\n"
-                             "斯莱特林：%2%\n"
-                             "拉文克劳：%3%\n"
-                             "赫奇帕奇：%4%\n\n"
-                             "帽子说：你的心里 %5 占了最大一块，\n"
-                             "但帽子最看重的，永远是你自己的选择。\n"
-                             "请点选你心仪的学院："
-                             )
-                             .arg(pG)
-                             .arg(pS)
-                             .arg(pR)
-                             .arg(pH)
-                             .arg(topHouseName);
+    // ================= 3. 读取 JSON 剧情 =================
+
+    const QString filePath =
+        QStringLiteral(":/assets/data/story.json");
+
+    QFile file(filePath);
+
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        qWarning() << "无法打开分院结果剧情文件：" << filePath;
+
+        m_resultLabel->setText(
+            QStringLiteral("分院结果加载失败，请检查游戏资源文件。")
+            );
+
+        return;
+    }
+
+    const QByteArray jsonData = file.readAll();
+    file.close();
+
+    QJsonParseError parseError;
+
+    const QJsonDocument document =
+        QJsonDocument::fromJson(jsonData, &parseError);
+
+    if (parseError.error != QJsonParseError::NoError) {
+        qWarning() << "分院结果 JSON 解析失败："
+                   << parseError.errorString();
+
+        m_resultLabel->setText(
+            QStringLiteral("分院结果加载失败，请检查 JSON 格式。")
+            );
+
+        return;
+    }
+
+    if (!document.isObject()) {
+        qWarning() << "分院结果 JSON 根节点不是对象。";
+
+        m_resultLabel->setText(
+            QStringLiteral("分院结果加载失败，JSON 结构不正确。")
+            );
+
+        return;
+    }
+
+    const QJsonObject rootObject = document.object();
+    const QJsonValue nodesValue = rootObject.value("nodes");
+
+    if (!nodesValue.isArray()) {
+        qWarning() << "分院结果 JSON 缺少 nodes 数组。";
+
+        m_resultLabel->setText(
+            QStringLiteral("分院结果加载失败，未找到剧情节点。")
+            );
+
+        return;
+    }
+
+    const QJsonArray nodes = nodesValue.toArray();
+
+    // ================= 4. 查找 sorting_result 节点 =================
+
+    QString resultTemplate;
+
+    for (const QJsonValue &nodeValue : nodes) {
+        if (!nodeValue.isObject()) {
+            continue;
+        }
+
+        const QJsonObject nodeObject = nodeValue.toObject();
+
+        if (nodeObject.value("id").toString()
+            != QStringLiteral("sorting_result")) {
+            continue;
+        }
+
+        const QJsonValue textValue = nodeObject.value("text");
+
+        if (!textValue.isString()) {
+            qWarning() << "sorting_result 节点的 text 字段不是字符串。";
+            break;
+        }
+
+        resultTemplate = textValue.toString().trimmed();
+        break;
+    }
+
+    if (resultTemplate.isEmpty()) {
+        qWarning() << "未找到有效的 sorting_result 剧情文本。";
+
+        m_resultLabel->setText(
+            QStringLiteral("分院结果加载失败，未找到有效的结果台词。")
+            );
+
+        return;
+    }
+
+    // ================= 5. 替换占位符 =================
+
+    resultTemplate.replace(
+        QStringLiteral("[top_house]"),
+        topHouseName
+        );
+
+    // 使用 arg 按顺序替换 %1、%2、%3、%4
+    const QString resultText = QString(resultTemplate)
+                                   .arg(pG)
+                                   .arg(pS)
+                                   .arg(pR)
+                                   .arg(pH);
+
+    // ================= 6. 显示结果 =================
 
     m_resultLabel->setText(resultText);
 }
