@@ -1,10 +1,8 @@
-
 #include "titlepage.h"
 
 #include <QPushButton>
 #include <QLabel>
 #include <QFont>
-#include <QResizeEvent>
 #include <QtGlobal>
 
 #include "../gamedata.h"
@@ -74,23 +72,11 @@ TitlePage::TitlePage(QWidget *parent)
     updateLayout();
 }
 
-// ================= 动态布局 =================
-
-void TitlePage::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-
-    updateLayout();
-}
+// ================= 固定布局 =================
 
 void TitlePage::updateLayout()
 {
-    const int w = width();
-    const int h = height();
-
-    if (w <= 0 || h <= 0) {
-        return;
-    }
+    // 页面固定尺寸为 1280x720
 
     // 控件尺寸
     const int titleW = 500;
@@ -112,14 +98,14 @@ void TitlePage::updateLayout()
         + 3 * buttonGap;
 
     // 整体垂直居中
-    int startY = (h - totalHeight) / 2;
+    int startY = (720 - totalHeight) / 2;
 
-    // 防止屏幕高度较小时，起始位置为负数
+    // 防止起始位置为负数
     startY = qMax(0, startY);
 
     // 所有控件水平居中
-    const int titleX = (w - titleW) / 2;
-    const int buttonX = (w - buttonW) / 2;
+    const int titleX = (1280 - titleW) / 2;
+    const int buttonX = (1280 - buttonW) / 2;
 
     // 标题
     const int titleY = startY;

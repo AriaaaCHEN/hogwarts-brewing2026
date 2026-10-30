@@ -10,7 +10,6 @@
 #include <QDebug>
 #include <QHideEvent>
 #include <QShowEvent>
-#include <QResizeEvent>
 #include <QtGlobal>
 #include <algorithm>
 
@@ -415,11 +414,6 @@ void BrewingPage::showEvent(QShowEvent *event)
         }
     }
 }
-void BrewingPage::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-}
-
 // ==================== 4. 点击槽位 ====================
 
 void BrewingPage::onSlotClicked()
@@ -872,6 +866,7 @@ void BrewingPage::onBrewTimerTimeout()
 
     clearSlots();
     setOperationEnabled(true);
+    updateTaskProgressLabel();
 
     if (brewProgressBar) {
         brewProgressBar->setValue(0);
@@ -1097,15 +1092,94 @@ bool BrewingPage::checkRecipe(QString &recipeId) const
 {
     recipeId.clear();
 
-    // 严格识别：槽位 + 原料 id + 剂量 + 搅拌 全部满足才算命中。
-    const QString strictId = identifyRecipeId();
-    if (!strictId.isEmpty()) {
-        recipeId = strictId;
+    const TaskDef task =
+        GameData::instance().taskById(currentTaskId);
+
+    int activeSlots = 0;
+
+    for (int i = 0; i < SLOT_COUNT; ++i) {
+        if (!slotMaterials[i].isEmpty())
+            ++activeSlots;
+    }
+
+    for (const auto &target : task.targets) {
+        const Recipe recipe =
+            GameData::instance().recipeById(target.first);
+
+        if (recipe.id.isEmpty())
+            continue;
+
+        if (activeSlots != recipe.ingredients.size())
+            continue;
+
+        bool ingredientsMatch = true;
+
+        for (const IngredientRule &rule : recipe.ingredients) {
+            if (rule.slotIndex < 0 ||
+                rule.slotIndex >= SLOT_COUNT) {
+                ingredientsMatch = false;
+                break;
+            }
+
+            const int slot = rule.slotIndex;
+
+            if (slotMaterials[slot] != rule.id ||
+                slotDoses[slot] < rule.minDose ||
+                slotDoses[slot] > rule.maxDose) {
+                ingredientsMatch = false;
+                break;
+            }
+        }
+
+        if (!ingredientsMatch)
+            continue;
+
+        for (int i = 0; i < SLOT_COUNT; ++i) {
+            if (slotMaterials[i].isEmpty())
+                continue;
+
+            bool slotBelongsToRecipe = false;
+
+            for (const IngredientRule &rule : recipe.ingredients) {
+                if (rule.slotIndex == i &&
+                    rule.id == slotMaterials[i]) {
+                    slotBelongsToRecipe = true;
+                    break;
+                }
+            }
+
+            if (!slotBelongsToRecipe) {
+                ingredientsMatch = false;
+                break;
+            }
+        }
+
+        if (!ingredientsMatch)
+            continue;
+
+        bool stirringMatches = true;
+
+        for (const StirStep &step : recipe.stirSteps) {
+            if (step.afterSlot < 0 ||
+                step.afterSlot >= SLOT_COUNT) {
+                continue;
+            }
+
+            if (stirCounts[step.afterSlot] < step.times) {
+                stirringMatches = false;
+                break;
+            }
+        }
+
+        if (!stirringMatches)
+            continue;
+
+        recipeId = recipe.id;
         return true;
     }
 
-    // 校验失败时用宽松识别：只按槽位 + 原料 id + 剂量识别，
-    // 让失败信号仍能携带玩家实际在做的配方 id。
+    // 校验失败时尝试识别玩家实际使用的配方，
+    // 即使搅拌尚未完成，只要材料、槽位和剂量可识别，也尽可能保留配方 ID。
     recipeId = identifyRecipeIdLoose();
     return false;
 }

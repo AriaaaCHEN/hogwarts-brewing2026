@@ -1,12 +1,14 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
+
 #include <QMainWindow>
 #include <QString>
 
 class QStackedWidget;
+class QWidget;
 class TitlePage;
 class SortingPage;
-class SortingHatPage; // 【新增】分院帽前置页
+class SortingHatPage;
 class StoryPage;
 class BrewingPage;
 class DialogPage;
@@ -22,18 +24,22 @@ public:
     void showStory(const QString& nodeId);
     void showBrewing(int taskId);
     void showDialog(const QString& charId);
-    void continueGame(); // 恢复存档并跳转
-
-private:
-    QStackedWidget *m_stack = nullptr;
-    TitlePage   *m_titlePage   = nullptr;
-    SortingPage *m_sortingPage = nullptr;
-    SortingHatPage *m_sortingHatPage = nullptr; // 【新增】分院帽前置页变量
-    StoryPage   *m_storyPage   = nullptr;
-    BrewingPage *m_brewingPage = nullptr;
-    DialogPage  *m_dialogPage  = nullptr;
+    void continueGame();
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override; // 新增：用于居中容器
+
+private:
+    QWidget *m_centralWidget = nullptr; // 固定 1280x720 容器
+    QStackedWidget *m_stack = nullptr;
+
+    TitlePage   *m_titlePage   = nullptr;
+    SortingPage *m_sortingPage = nullptr;
+    SortingHatPage *m_sortingHatPage = nullptr;
+    StoryPage   *m_storyPage   = nullptr;
+    BrewingPage *m_brewingPage = nullptr;
+    DialogPage  *m_dialogPage  = nullptr;
 };
-#endif
+
+#endif // MAINWINDOW_H

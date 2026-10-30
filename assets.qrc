@@ -4,4 +4,9 @@
         <file>assets/data/story.json</file>
         <file>assets/data/characters.json</file>
     </qresource>
+
+    <qresource prefix="/images">
+        <!-- 加入这张标题图的准确路径 -->
+        <file>assets/images/reference/ref_title_v1.png</file>
+    </qresource>
 </RCC>

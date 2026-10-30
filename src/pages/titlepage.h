@@ -1,4 +1,3 @@
-
 #ifndef TITLEPAGE_H
 #define TITLEPAGE_H
 
@@ -6,7 +5,6 @@
 
 class QLabel;
 class QPushButton;
-class QResizeEvent;
 
 class TitlePage : public QWidget
 {
@@ -24,12 +22,8 @@ signals:
     void introClicked();
     void exitClicked();
 
-protected:
-    // 页面大小变化时，重新计算控件位置
-    void resizeEvent(QResizeEvent *event) override;
-
 private:
-    // 动态更新所有控件的位置
+    // 根据固定的 1280x720 页面尺寸更新控件位置
     void updateLayout();
 
 private:
