@@ -6,7 +6,8 @@
     </qresource>
 
     <qresource prefix="/images">
-        <!-- 加入这张标题图的准确路径 -->
         <file>assets/images/reference/ref_title_v1.png</file>
+        <file>assets/images/reference/ref_chat_list_v1.png</file>
+        <file>assets/images/reference/ref_chat_hermione_v1.png</file>
     </qresource>
 </RCC>

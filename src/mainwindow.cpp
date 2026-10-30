@@ -5,6 +5,7 @@
 #include <QResizeEvent>
 #include <QMessageBox>
 #include <QDebug>
+#include <QTimer>
 #include "gamedata.h"
 
 #include "pages/titlepage.h"
@@ -14,27 +15,34 @@
 #include "pages/brewingpage.h"
 #include "pages/dialogpage.h"
 #include "pages/introdialog.h"
+#include "pages/chatlistpage.h"
+#include "pages/chatdialog.h"
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+    // 恢复你原来的代码
     showFullScreen();
     setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
 
-    // 1. 创建固定 1280x720 的居中外层容器（修复全屏左偏问题）
+    // 1. 创建固定 1280x720 的居中外层容器
     m_centralWidget = new QWidget(this);
     m_centralWidget->setFixedSize(1280, 720);
-    setCentralWidget(m_centralWidget); // QMainWindow 会接管它
+    setCentralWidget(m_centralWidget);
 
     // 2. 创建核心页面堆栈，填满容器
     m_stack = new QStackedWidget(m_centralWidget);
     m_stack->setGeometry(0, 0, 1280, 720);
 
     // 3. 实例化所有页面
-    m_titlePage     = new TitlePage(m_stack);
-    m_sortingHatPage= new SortingHatPage(m_stack);
-    m_sortingPage   = new SortingPage(m_stack);
-    m_storyPage     = new StoryPage(m_stack);
-    m_brewingPage   = new BrewingPage(m_stack);
-    m_dialogPage    = new DialogPage(m_stack);
+    m_titlePage      = new TitlePage(m_stack);
+    m_sortingHatPage = new SortingHatPage(m_stack);
+    m_sortingPage    = new SortingPage(m_stack);
+    m_storyPage      = new StoryPage(m_stack);
+    m_brewingPage    = new BrewingPage(m_stack);
+    m_dialogPage     = new DialogPage(m_stack);
+
+    // 实例化聊天模块
+    m_chatListPage = new ChatListPage(this);
+    m_chatDialog = new ChatDialog(this);
 
     // 加入页面堆栈
     m_stack->addWidget(m_titlePage);
@@ -62,25 +70,61 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_sortingPage, &SortingPage::finished, this, [this](const QString& house) {
         GameData::instance().save().house = house;
         GameData::instance().saveToDisk();
-
-        // 【修复 Bug #1】文档要求：新游戏分院结束后，先进海格教程 (taskId=0)
         showBrewing(0);
     });
 
-    // 7. 对接 B (BrewingPage)
+    // 7. 对接 B (BrewingPage) 任务完成逻辑
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        if (taskId == 0) {
-            showStory("hagrid_end_tutorial");
-        } else if (taskId == 1) {
-            showStory("hermione_unlock");
-        } else if (taskId == 2) {
-            showStory("house_friend_unlock");
-        }
+        Q_UNUSED(stars);
+        if (taskId == 0) showStory("hagrid_end_tutorial");
+        else if (taskId == 1) showStory("hermione_unlock");
+        else if (taskId == 2) showStory("house_friend_unlock");
 
         GameData::instance().save().currentTask = taskId + 1;
         GameData::instance().saveToDisk();
     });
 
+    // ==========================================
+    // 8. 聊天列表和聊天详情弹窗 (新增部分)
+    // ==========================================
+    connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
+        QWidget *mask = new QWidget(this);
+        mask->setGeometry(0, 0, width(), height());
+        mask->setStyleSheet("background-color: rgba(0, 0, 0, 160);");
+        mask->show();
+        mask->raise();
+
+        QPoint dialogPos = mapToGlobal(rect().center() - m_chatListPage->rect().center());
+        m_chatListPage->move(dialogPos);
+        m_chatListPage->exec();
+        delete mask;
+    });
+
+    connect(m_chatListPage, &ChatListPage::requestBack, this, [this]() {
+        m_chatListPage->accept();
+    });
+
+    connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
+        Q_UNUSED(charId);
+        m_chatListPage->hide();
+        QPoint dialogPos = mapToGlobal(rect().center() - m_chatDialog->rect().center());
+        m_chatDialog->move(dialogPos);
+        m_chatDialog->exec();
+        m_chatListPage->show();
+    });
+
+    connect(m_chatDialog, &ChatDialog::requestBack, this, [this]() {
+        m_chatDialog->accept();
+    });
+
+    connect(m_chatDialog, &ChatDialog::sendMessage, this, [this](const QString& text) {
+        m_chatDialog->appendMessage("我", text);
+        QTimer::singleShot(1000, this, [this]() {
+            m_chatDialog->appendMessage("赫敏", "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！");
+        });
+    });
+
+    // 9. 其他信号
     connect(m_brewingPage, &BrewingPage::requestBack, this, &MainWindow::showTitle);
     connect(m_brewingPage, &BrewingPage::potionBrewed, this, [](const QString& recipeId, bool success) {
         qDebug() << "收到魔药台信号 - 药水:" << recipeId << " 是否成功:" << success;
@@ -91,10 +135,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
 MainWindow::~MainWindow() {}
 
-// ================= 页面切换接口实现 =================
-
 void MainWindow::showTitle() {
-    // 切页前暂停制作
     if (m_brewingPage) m_brewingPage->pauseBrewing();
     m_titlePage->refreshContinueState();
     m_stack->setCurrentWidget(m_titlePage);
@@ -126,23 +167,17 @@ void MainWindow::showDialog(const QString& charId) {
 void MainWindow::continueGame() {
     if (GameData::instance().loadFromDisk()) {
         int task = GameData::instance().save().currentTask;
-        if (task == 0) {
-            showBrewing(0);
-        } else if (task == 1 || task == 2) {
-            showBrewing(task);
-        } else {
-            showStory("ending");
-        }
+        if (task == 0) showBrewing(0);
+        else if (task == 1 || task == 2) showBrewing(task);
+        else showStory("ending");
     } else {
         showSorting();
     }
 }
 
-// ================= 居中与按键 =================
-
+// 保持你原来的居中逻辑
 void MainWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
-    // 让 1280x720 的容器在屏幕绝对居中
     if (m_centralWidget) {
         int x = (width() - 1280) / 2;
         int y = (height() - 720) / 2;
@@ -155,9 +190,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event) {
         if (m_stack->currentWidget() == m_titlePage) {
             int ret = QMessageBox::question(this, "退出", "确定要退出游戏吗？",
                                             QMessageBox::Yes | QMessageBox::No);
-            if (ret == QMessageBox::Yes) {
-                close();
-            }
+            if (ret == QMessageBox::Yes) close();
         } else {
             showTitle();
         }

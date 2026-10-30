@@ -12,6 +12,8 @@ class SortingHatPage;
 class StoryPage;
 class BrewingPage;
 class DialogPage;
+class ChatListPage;
+class ChatDialog;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -28,10 +30,10 @@ public:
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override; // 新增：用于居中容器
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
-    QWidget *m_centralWidget = nullptr; // 固定 1280x720 容器
+    QWidget *m_centralWidget = nullptr;
     QStackedWidget *m_stack = nullptr;
 
     TitlePage   *m_titlePage   = nullptr;
@@ -40,6 +42,10 @@ private:
     StoryPage   *m_storyPage   = nullptr;
     BrewingPage *m_brewingPage = nullptr;
     DialogPage  *m_dialogPage  = nullptr;
+
+    // 聊天模块指针
+    ChatListPage *m_chatListPage = nullptr;
+    ChatDialog   *m_chatDialog   = nullptr;
 };
 
 #endif // MAINWINDOW_H
