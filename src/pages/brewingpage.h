@@ -14,6 +14,7 @@ class QPushButton;
 class QProgressBar;
 class QHideEvent;
 class QShowEvent;
+class QResizeEvent;
 
 class BrewingPage : public QWidget
 {
@@ -40,6 +41,7 @@ signals:
 protected:
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void onSlotClicked();
@@ -48,6 +50,7 @@ private slots:
     void onDosePlusClicked();
     void onStirClicked();
     void onBrewTimerTimeout();
+    void onResetClicked();
 
 private:
     static constexpr int SLOT_COUNT = 4;
@@ -66,6 +69,7 @@ private:
 
     QPushButton *stirBtn = nullptr;
     QPushButton *startBrewBtn = nullptr;
+    QPushButton *resetBtn = nullptr;
     QProgressBar *brewProgressBar = nullptr;
     QTimer *brewTimer = nullptr;
 
@@ -98,8 +102,9 @@ private:
 
     Recipe findPartialRecipe() const;
     QString identifyRecipeId() const;
+    QString identifyRecipeIdLoose() const;
     bool checkRecipe(QString &recipeId) const;
-    int getBrewDuration() const;
+    int getBrewDuration(const QString &recipeId) const;
 
     bool isTaskComplete() const;
     bool isRecipeTargetComplete(const QString &recipeId) const;

@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QHideEvent>
 #include <QShowEvent>
+#include <QResizeEvent>
 #include <QtGlobal>
 #include <algorithm>
 
@@ -76,6 +77,23 @@ BrewingPage::BrewingPage(QWidget *parent)
         "水仙根粉",
         "艾草"
     };
+
+    {
+        // 检查所有配方引用的原料是否存在于界面原料列表中。
+        const auto recipes = GameData::instance().recipes();
+
+        for (const Recipe &recipe : recipes) {
+            for (const IngredientRule &rule : recipe.ingredients) {
+                if (!materialIds.contains(rule.id)) {
+                    qWarning().noquote()
+                    << QString("配方原料配置错误：配方 ID=%1，配方名称=%2，缺失原料 ID=%3")
+                            .arg(recipe.id)
+                            .arg(recipe.name)
+                            .arg(rule.id);
+                }
+            }
+        }
+    }
 
     const int matCount = materialNames.size();
     const int matW = 110;
@@ -282,6 +300,17 @@ BrewingPage::BrewingPage(QWidget *parent)
     connect(startBrewBtn, &QPushButton::clicked,
             this, &BrewingPage::startBrewing);
 
+    // 重置按钮：独立于各槽位的右键清空功能。
+    resetBtn = new QPushButton(QStringLiteral("重置"), this);
+    resetBtn->setGeometry(470, 520, 120, 120);
+
+    connect(
+        resetBtn,
+        &QPushButton::clicked,
+        this,
+        &BrewingPage::onResetClicked
+        );
+
     // 进度条
     brewProgressBar = new QProgressBar(this);
     brewProgressBar->setGeometry(390, 650, 500, 30);
@@ -386,6 +415,10 @@ void BrewingPage::showEvent(QShowEvent *event)
         }
     }
 }
+void BrewingPage::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+}
 
 // ==================== 4. 点击槽位 ====================
 
@@ -415,6 +448,18 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
 
     if (materialId.isEmpty())
         return;
+
+    // 检查当前材料是否已经组成完整配方。
+    // 放在槽位选择之前，避免所有槽位已满时漏掉“材料已齐”的提示。
+    QString brewReadyId;
+    if (checkRecipe(brewReadyId)) {
+        if (topInfoLabel) {
+            topInfoLabel->setText(
+                "当前配方材料已齐，请点击开始熬制"
+                );
+        }
+        return;
+    }
 
     // 未手动选择槽位时，自动使用第一个空槽位。
     int index = selectedSlotIndex;
@@ -454,52 +499,9 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
         return;
     }
 
-    // 检查当前材料是否已经组成完整配方。
-    int occupiedCount = 0;
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (!slotMaterials[i].isEmpty())
-            ++occupiedCount;
-    }
-
-    const TaskDef task =
-        GameData::instance().taskById(currentTaskId);
-
-    for (const auto &target : task.targets) {
-        const Recipe recipe =
-            GameData::instance().recipeById(target.first);
-
-        // 已放入的材料数量与配方所需数量一致时，检查材料组合。
-        if (recipe.ingredients.size() != occupiedCount)
-            continue;
-
-        bool ingredientsMatch = true;
-
-        for (int i = 0; i < SLOT_COUNT; ++i) {
-            const QString expectedMaterial =
-                (i < recipe.ingredients.size())
-                    ? recipe.ingredients[i].id
-                    : QString();
-
-            if (slotMaterials[i] != expectedMaterial) {
-                ingredientsMatch = false;
-                break;
-            }
-        }
-
-        if (ingredientsMatch) {
-            if (topInfoLabel) {
-                topInfoLabel->setText(
-                    "当前配方材料已齐，请点击开始熬制"
-                    );
-            }
-            return;
-        }
-    }
-
     // 检查能否向下一个槽位放入材料。
     if (!canPlaceNextIngredient(index)) {
-        // 如果 canPlaceNextIngredient() 内部原本使用弹窗，
-        // 也需要将其中的弹窗改为 topInfoLabel 提示。
+        // 保留原有拦截逻辑和提示。
         return;
     }
 
@@ -736,7 +738,7 @@ void BrewingPage::startBrewing()
         return;
     }
 
-    totalBrewSeconds = getBrewDuration();
+    totalBrewSeconds = getBrewDuration(recipeId);
 
     if (totalBrewSeconds <= 0) {
         if (topInfoLabel)
@@ -870,7 +872,6 @@ void BrewingPage::onBrewTimerTimeout()
 
     clearSlots();
     setOperationEnabled(true);
-    updateTaskProgressLabel();
 
     if (brewProgressBar) {
         brewProgressBar->setValue(0);
@@ -883,6 +884,7 @@ void BrewingPage::onBrewTimerTimeout()
 
 Recipe BrewingPage::findPartialRecipe() const
 {
+    // 依赖当前 recipes.json 中不同配方的原料 id 不重叠；后续若新增共享原料的配方，需改为唯一匹配，否则搅拌点判定会错配。
     const TaskDef task =
         GameData::instance().taskById(currentTaskId);
 
@@ -924,21 +926,117 @@ Recipe BrewingPage::findPartialRecipe() const
 
 QString BrewingPage::identifyRecipeId() const
 {
-    QStringList actualMaterials;
+    // 统计实际放入的原料数量。
+    int actualCount = 0;
 
     for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (!slotMaterials[i].isEmpty())
-            actualMaterials.append(slotMaterials[i]);
+        if (!slotMaterials[i].isEmpty()) {
+            ++actualCount;
+        }
     }
 
-    if (actualMaterials.isEmpty())
+    // 空槽位不对应任何配方。
+    if (actualCount == 0) {
         return QString();
-
-    std::sort(actualMaterials.begin(), actualMaterials.end());
+    }
 
     const TaskDef task =
         GameData::instance().taskById(currentTaskId);
 
+    // 按任务目标中的配方顺序检查。
+    // 如果多个配方的完整规则都相同，确定性地返回第一个匹配项。
+    for (const auto &target : task.targets) {
+        const Recipe recipe =
+            GameData::instance().recipeById(target.first);
+
+        if (recipe.id.isEmpty()) {
+            continue;
+        }
+
+        // 原料数量必须完全一致，不能缺料或多料。
+        if (actualCount != recipe.ingredients.size()) {
+            continue;
+        }
+
+        bool matched = true;
+        bool expectedSlots[SLOT_COUNT] = {false};
+
+        // 逐条检查配方中的原料规则。
+        for (const IngredientRule &rule : recipe.ingredients) {
+            // 配方定义的槽位必须有效，且不能重复指定同一槽位。
+            if (rule.slotIndex < 0
+                || rule.slotIndex >= SLOT_COUNT
+                || expectedSlots[rule.slotIndex]) {
+                matched = false;
+                break;
+            }
+
+            expectedSlots[rule.slotIndex] = true;
+
+            const int slot = rule.slotIndex;
+
+            // 指定槽位必须有原料，原料 ID 必须一致。
+            if (slotMaterials[slot].isEmpty()
+                || slotMaterials[slot] != rule.id) {
+                matched = false;
+                break;
+            }
+
+            // 剂量必须在配方规定范围内。
+            if (slotDoses[slot] < rule.minDose
+                || slotDoses[slot] > rule.maxDose) {
+                matched = false;
+                break;
+            }
+        }
+
+        if (!matched) {
+            continue;
+        }
+
+        // 配方定义了搅拌步骤时，必须满足所有搅拌要求。
+        // 没有定义搅拌步骤的配方不额外要求搅拌。
+        for (const StirStep &step : recipe.stirSteps) {
+            if (step.afterSlot < 0
+                || step.afterSlot >= SLOT_COUNT
+                || !expectedSlots[step.afterSlot]
+                || step.times < 0
+                || stirCounts[step.afterSlot] < step.times) {
+                matched = false;
+                break;
+            }
+        }
+
+        if (!matched) {
+            continue;
+        }
+
+        // 原料数量、槽位、原料 ID、剂量和搅拌条件均匹配。
+        return recipe.id;
+    }
+
+    // 没有任何配方完全匹配时，不猜测配方。
+    return QString();
+}
+
+
+QString BrewingPage::identifyRecipeIdLoose() const
+{
+    // 空锅不对应任何配方。
+    int actualCount = 0;
+
+    for (int i = 0; i < SLOT_COUNT; ++i) {
+        if (!slotMaterials[i].isEmpty())
+            ++actualCount;
+    }
+
+    if (actualCount == 0)
+        return QString();
+
+    const TaskDef task =
+        GameData::instance().taskById(currentTaskId);
+
+    // 按任务目标顺序检查，确保多配方命中时结果确定。
     for (const auto &target : task.targets) {
         const Recipe recipe =
             GameData::instance().recipeById(target.first);
@@ -946,14 +1044,49 @@ QString BrewingPage::identifyRecipeId() const
         if (recipe.id.isEmpty())
             continue;
 
-        QStringList expectedMaterials;
+        // 实际放入的原料数量必须与配方要求完全一致。
+        if (actualCount != recipe.ingredients.size())
+            continue;
 
-        for (const IngredientRule &rule : recipe.ingredients)
-            expectedMaterials.append(rule.id);
+        bool matched = true;
+        bool expectedSlots[SLOT_COUNT] = {false};
 
-        std::sort(expectedMaterials.begin(), expectedMaterials.end());
+        // 检查每条配方规则对应的槽位、原料 ID 和剂量。
+        for (const IngredientRule &rule : recipe.ingredients) {
+            if (rule.slotIndex < 0 ||
+                rule.slotIndex >= SLOT_COUNT ||
+                expectedSlots[rule.slotIndex]) {
+                matched = false;
+                break;
+            }
 
-        if (actualMaterials == expectedMaterials)
+            const int slot = rule.slotIndex;
+            expectedSlots[slot] = true;
+
+            if (slotMaterials[slot].isEmpty() ||
+                slotMaterials[slot] != rule.id ||
+                slotDoses[slot] < rule.minDose ||
+                slotDoses[slot] > rule.maxDose) {
+                matched = false;
+                break;
+            }
+        }
+
+        if (!matched)
+            continue;
+
+        // 所有非空槽位都必须属于当前配方的规则。
+        for (int i = 0; i < SLOT_COUNT; ++i) {
+            if (slotMaterials[i].isEmpty())
+                continue;
+
+            if (!expectedSlots[i]) {
+                matched = false;
+                break;
+            }
+        }
+
+        if (matched)
             return recipe.id;
     }
 
@@ -964,122 +1097,31 @@ bool BrewingPage::checkRecipe(QString &recipeId) const
 {
     recipeId.clear();
 
-    const TaskDef task =
-        GameData::instance().taskById(currentTaskId);
-
-    int activeSlots = 0;
-
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (!slotMaterials[i].isEmpty())
-            ++activeSlots;
-    }
-
-    for (const auto &target : task.targets) {
-        const Recipe recipe =
-            GameData::instance().recipeById(target.first);
-
-        if (recipe.id.isEmpty())
-            continue;
-
-        if (activeSlots != recipe.ingredients.size())
-            continue;
-
-        bool ingredientsMatch = true;
-
-        for (const IngredientRule &rule : recipe.ingredients) {
-            if (rule.slotIndex < 0 ||
-                rule.slotIndex >= SLOT_COUNT) {
-                ingredientsMatch = false;
-                break;
-            }
-
-            const int slot = rule.slotIndex;
-
-            if (slotMaterials[slot] != rule.id ||
-                slotDoses[slot] < rule.minDose ||
-                slotDoses[slot] > rule.maxDose) {
-                ingredientsMatch = false;
-                break;
-            }
-        }
-
-        if (!ingredientsMatch)
-            continue;
-
-        for (int i = 0; i < SLOT_COUNT; ++i) {
-            if (slotMaterials[i].isEmpty())
-                continue;
-
-            bool slotBelongsToRecipe = false;
-
-            for (const IngredientRule &rule : recipe.ingredients) {
-                if (rule.slotIndex == i &&
-                    rule.id == slotMaterials[i]) {
-                    slotBelongsToRecipe = true;
-                    break;
-                }
-            }
-
-            if (!slotBelongsToRecipe) {
-                ingredientsMatch = false;
-                break;
-            }
-        }
-
-        if (!ingredientsMatch)
-            continue;
-
-        bool stirringMatches = true;
-
-        for (const StirStep &step : recipe.stirSteps) {
-            if (step.afterSlot < 0 ||
-                step.afterSlot >= SLOT_COUNT) {
-                continue;
-            }
-
-            if (stirCounts[step.afterSlot] < step.times) {
-                stirringMatches = false;
-                break;
-            }
-        }
-
-        if (!stirringMatches)
-            continue;
-
-        recipeId = recipe.id;
+    // 严格识别：槽位 + 原料 id + 剂量 + 搅拌 全部满足才算命中。
+    const QString strictId = identifyRecipeId();
+    if (!strictId.isEmpty()) {
+        recipeId = strictId;
         return true;
     }
 
-    // 校验失败时尝试识别玩家实际使用的配方，
-    // 让失败信号仍能携带配方 ID（如果材料集合可识别）。
-    recipeId = identifyRecipeId();
+    // 校验失败时用宽松识别：只按槽位 + 原料 id + 剂量识别，
+    // 让失败信号仍能携带玩家实际在做的配方 id。
+    recipeId = identifyRecipeIdLoose();
     return false;
 }
 
-int BrewingPage::getBrewDuration() const
+int BrewingPage::getBrewDuration(const QString &recipeId) const
 {
-    const QString recipeId = identifyRecipeId();
+    if (recipeId.isEmpty())
+        return 0;
 
-    if (!recipeId.isEmpty()) {
-        const Recipe recipe =
-            GameData::instance().recipeById(recipeId);
+    const Recipe recipe =
+        GameData::instance().recipeById(recipeId);
 
-        if (!recipe.id.isEmpty() && recipe.brewSeconds > 0)
-            return recipe.brewSeconds;
-    }
+    if (recipe.id.isEmpty() || recipe.brewSeconds <= 0)
+        return 0;
 
-    const TaskDef task =
-        GameData::instance().taskById(currentTaskId);
-
-    if (!task.targets.isEmpty()) {
-        const Recipe fallback =
-            GameData::instance().recipeById(task.targets.first().first);
-
-        if (!fallback.id.isEmpty() && fallback.brewSeconds > 0)
-            return fallback.brewSeconds;
-    }
-
-    return 0;
+    return recipe.brewSeconds;
 }
 
 // ==================== 11. 剂量颜色 ====================
@@ -1202,6 +1244,32 @@ void BrewingPage::clearSlots()
         updateSlotDisplay(i);
     }
 
+    selectedSlotIndex = -1;
+    updateSlotHighlight();
+}
+
+void BrewingPage::onResetClicked()
+{
+    // 酿造过程中不允许通过重置按钮打断状态。
+    if (isBrewing) {
+        return;
+    }
+
+    // 清空所有槽位、剂量和搅拌记录。
+    clearSlots();
+
+    // 重置酿造进度。
+    if (brewProgressBar) {
+        brewProgressBar->setValue(0);
+    }
+
+    // 恢复顶部任务提示。
+    updateTaskProgressLabel();
+
+    // 恢复操作控件的可用状态。
+    setOperationEnabled(true);
+
+    // 重置后不默认选中任何槽位。
     selectedSlotIndex = -1;
     updateSlotHighlight();
 }
@@ -1340,6 +1408,9 @@ void BrewingPage::setOperationEnabled(bool enabled)
 
     if (startBrewBtn)
         startBrewBtn->setEnabled(enabled);
+
+    if (resetBtn)
+        resetBtn->setEnabled(enabled);
 }
 
 // ==================== 15. 材料名称映射 ====================
