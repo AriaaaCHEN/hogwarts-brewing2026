@@ -14,7 +14,6 @@ class QPushButton;
 class QProgressBar;
 class QHideEvent;
 class QShowEvent;
-class QResizeEvent;
 
 class BrewingPage : public QWidget
 {
@@ -41,7 +40,6 @@ signals:
 protected:
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
 
 private slots:
     void onSlotClicked();

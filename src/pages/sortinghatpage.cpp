@@ -1,4 +1,3 @@
-
 #include "sortinghatpage.h"
 
 #include <QLabel>
@@ -10,7 +9,6 @@
 #include <QJsonValue>
 #include <QJsonParseError>
 #include <QFont>
-#include <QResizeEvent>
 #include <QDebug>
 #include <QtGlobal>
 
@@ -76,37 +74,25 @@ SortingHatPage::SortingHatPage(QWidget *parent)
     updateLayout();
 }
 
-// ================= 动态布局 =================
-
-void SortingHatPage::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-
-    updateLayout();
-}
+// ================= 固定布局 =================
 
 void SortingHatPage::updateLayout()
 {
-    const int w = width();
-    const int h = height();
-
-    if (w <= 0 || h <= 0) {
-        return;
-    }
+    // 页面固定尺寸为 1280x720
 
     // ================= 剧情文字位置 =================
 
-    // 文字区域宽度为当前页面宽度的 80%
-    const int labelW = qMax(1, qRound(w * 0.8));
+    // 文字区域宽度为页面宽度的 80%
+    const int labelW = qMax(1, qRound(1280 * 0.8));
 
     // 文字区域高度固定为 250 像素
     const int labelH = 250;
 
     // 水平居中
-    const int labelX = (w - labelW) / 2;
+    const int labelX = (1280 - labelW) / 2;
 
     // 垂直放在屏幕中下方
-    const int labelY = qRound(h * 0.55);
+    const int labelY = qRound(720 * 0.55);
 
     textLabel->setGeometry(
         labelX,
@@ -121,7 +107,7 @@ void SortingHatPage::updateLayout()
     const int buttonH = 50;
 
     // 水平居中
-    const int buttonX = (w - buttonW) / 2;
+    const int buttonX = (1280 - buttonW) / 2;
 
     // 默认位于文字下方，间距 30 像素
     int buttonY = textLabel->y()
@@ -129,7 +115,7 @@ void SortingHatPage::updateLayout()
                   + 30;
 
     // 防止按钮超出页面底部
-    const int maxButtonY = qMax(0, h - buttonH);
+    const int maxButtonY = qMax(0, 720 - buttonH);
 
     if (buttonY > maxButtonY) {
         buttonY = maxButtonY;

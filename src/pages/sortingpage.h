@@ -1,4 +1,3 @@
-
 #ifndef SORTINGPAGE_H
 #define SORTINGPAGE_H
 
@@ -8,7 +7,6 @@
 
 class QLabel;
 class QPushButton;
-class QResizeEvent;
 
 class SortingPage : public QWidget
 {
@@ -30,9 +28,6 @@ private:
     void showQuestion(int idx);
     void showResult();
     void updatePageGeometry();
-
-protected:
-    void resizeEvent(QResizeEvent *event) override;
 
 private:
     int m_current = 0;
