@@ -1,103 +1,143 @@
 #include "sortingpage.h"
-#include <QVBoxLayout>
-#include <QHBoxLayout>
+
 #include <QPushButton>
 #include <QLabel>
 #include <QFont>
+#include <QPalette>
+#include <QStringList>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QJsonValue>
+#include <QJsonParseError>
+#include <QDebug>
+
 #include "../gamedata.h"
 
-SortingPage::SortingPage(QWidget *parent) : QWidget(parent) {
-    this->setStyleSheet("background-color: #F5EBD2;"); // 羊皮纸背景
-    
-    QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    mainLayout->setAlignment(Qt::AlignCenter);
+SortingPage::SortingPage(QWidget *parent)
+    : QWidget(parent)
+{
+    // 羊皮纸背景，随页面尺寸铺满
+    setAutoFillBackground(true);
+
+    QPalette pagePalette = palette();
+    pagePalette.setColor(QPalette::Window, QColor("#F5EBD2"));
+    setPalette(pagePalette);
+
+    // ================= 顶部大标题（A的） =================
+    m_titleLabel = new QLabel("分院仪式", this);
+    QFont titleFont("Microsoft YaHei", 28, QFont::Bold);
+    m_titleLabel->setFont(titleFont);
+    m_titleLabel->setStyleSheet("color: #1B4D3E;");
+    m_titleLabel->setAlignment(Qt::AlignCenter);
 
     // ================= 答题区 =================
     m_quizWidget = new QWidget(this);
-    QVBoxLayout *quizLayout = new QVBoxLayout(m_quizWidget);
-    
-    m_questionLabel = new QLabel("题目", m_quizWidget);
-    QFont qFont("Microsoft YaHei", 24, QFont::Bold);
+    m_quizWidget->setStyleSheet("background: transparent;");
+
+    m_questionLabel = new QLabel("题目加载中...", m_quizWidget);
+
+    QFont qFont("Microsoft YaHei", 22, QFont::Bold);
     m_questionLabel->setFont(qFont);
     m_questionLabel->setStyleSheet("color: #1B4D3E;");
     m_questionLabel->setAlignment(Qt::AlignCenter);
-    quizLayout->addWidget(m_questionLabel);
-    quizLayout->addSpacing(30);
-
-    m_optionsLayout = new QVBoxLayout();
-    quizLayout->addLayout(m_optionsLayout);
-
-    mainLayout->addWidget(m_quizWidget);
+    m_questionLabel->setWordWrap(true);
 
     // ================= 结果区 =================
     m_resultWidget = new QWidget(this);
-    QVBoxLayout *resultLayout = new QVBoxLayout(m_resultWidget);
-    
+    m_resultWidget->setStyleSheet("background: transparent;");
+
     m_resultLabel = new QLabel("分院帽正在思考...", m_resultWidget);
     m_resultLabel->setFont(qFont);
     m_resultLabel->setStyleSheet("color: #1B4D3E;");
     m_resultLabel->setAlignment(Qt::AlignCenter);
-    resultLayout->addWidget(m_resultLabel);
-    resultLayout->addSpacing(50);
+    m_resultLabel->setWordWrap(true);
 
-    // 四个学院按钮（绝对坐标或横向布局）
-    QHBoxLayout *housesLayout = new QHBoxLayout();
-    QPushButton *btnG = new QPushButton("格兰芬多", m_resultWidget);
-    QPushButton *btnS = new QPushButton("斯莱特林", m_resultWidget);
-    QPushButton *btnR = new QPushButton("拉文克劳", m_resultWidget);
-    QPushButton *btnH = new QPushButton("赫奇帕奇", m_resultWidget);
-    
+    // ================= 学院按钮 =================
     QFont houseFont("Microsoft YaHei", 16);
-    QList<QPushButton*> houseBtns = {btnG, btnS, btnR, btnH};
+
+    m_btnG = new QPushButton("格兰芬多", m_resultWidget);
+    m_btnS = new QPushButton("斯莱特林", m_resultWidget);
+    m_btnR = new QPushButton("拉文克劳", m_resultWidget);
+    m_btnH = new QPushButton("赫奇帕奇", m_resultWidget);
+
+    QList<QPushButton*> houseBtns = {m_btnG, m_btnS, m_btnR, m_btnH};
     QStringList houseIds = {"gryffindor", "slytherin", "ravenclaw", "hufflepuff"};
-    QStringList colors = {"#AE0001", "#2A623D", "#222F5B", "#ECB939"}; // 四学院代表色
+    QStringList colors = {"#AE0001", "#2A623D", "#222F5B", "#ECB939"};
 
-    for (int i = 0; i < 4; ++i) {
-        houseBtns[i]->setFixedSize(160, 160);
-        houseBtns[i]->setFont(houseFont);
-        houseBtns[i]->setStyleSheet(QString("background-color: %1; color: white; border-radius: 80px;").arg(colors[i]));
-        housesLayout->addWidget(houseBtns[i]);
-        QString hId = houseIds[i];
-        connect(houseBtns[i], &QPushButton::clicked, this, [this, hId]() { onHouseClicked(hId); });
+    for (int i = 0; i < houseBtns.size(); ++i) {
+        QPushButton *btn = houseBtns[i];
+        btn->setFont(houseFont);
+
+        btn->setStyleSheet(
+            QString(
+                "QPushButton {"
+                "    background-color: %1;"
+                "    color: white;"
+                "    border: 2px solid transparent;"
+                "    border-radius: 80px;"
+                "}"
+                "QPushButton:hover {"
+                "    border: 3px solid #D4AF37;"
+                "}"
+                "QPushButton:pressed {"
+                "    border: 4px solid #F5EBD2;"
+                "}"
+                ).arg(colors[i])
+            );
+
+        // 融合 A 的：鼠标悬浮变成小手
+        btn->setCursor(Qt::PointingHandCursor);
+
+        const QString houseId = houseIds[i];
+        connect(btn, &QPushButton::clicked, this, [this, houseId]() { onHouseClicked(houseId); });
     }
-    resultLayout->addLayout(housesLayout);
 
-    mainLayout->addWidget(m_resultWidget);
-    m_resultWidget->hide(); // 一开始先藏起来
-
+    m_resultWidget->hide();
     initQuestions();
+    updatePageGeometry();
     showQuestion(0);
 }
 
-void SortingPage::initQuestions() {
-    // 写死 5 道题（可以等 D 交了 story.json 后改为读取）
-    m_questions.append({"开学第一天早上，你最期待什么？", 
-        {"去球场看魁地奇训练", "在图书馆翻到一本禁书", "和室友一起吃早餐交朋友", "想想新学期怎么当上干部"},
-        {3,0,0,0}, {0,0,0,3}, {0,3,0,0}, {0,0,3,0}});
-    m_questions.append({"遇到困难时，你倾向于？", 
-        {"直接冲上去硬刚", "想个聪明的办法解决", "找朋友一起商量", "默默努力解决"},
-        {3,0,0,0}, {0,3,0,0}, {0,0,3,0}, {0,0,0,3}});
-    m_questions.append({"你最喜欢哪种魔法课？", 
-        {"黑魔法防御术", "魔药学", "天文学", "草药学"},
-        {3,0,0,0}, {0,3,0,0}, {0,0,3,0}, {0,0,0,3}});
-    m_questions.append({"如果你的朋友被欺负了，你会？", 
-        {"直接站出来保护他", "暗中用计谋报复对方", "帮他分析问题所在", "陪着他安慰他"},
-        {3,0,0,0}, {0,3,0,0}, {0,0,3,0}, {0,0,0,3}});
-    m_questions.append({"你希望别人怎么评价你？", 
-        {"勇敢", "野心", "聪明", "忠诚"},
-        {3,0,0,0}, {0,3,0,0}, {0,0,3,0}, {0,0,0,3}});
+void SortingPage::initQuestions()
+{
+    m_questions.clear();
+    m_questions.append({"开学第一天早上，你最期待什么？",{"去球场看魁地奇训练", "在图书馆翻到一本禁书", "和室友一起吃早餐交朋友", "想想新学期怎么当上干部"},{3, 0, 0, 0},{0, 0, 0, 3},{0, 3, 0, 0},{0, 0, 3, 0}});
+    m_questions.append({"遇到困难时，你倾向于？",{"直接冲上去硬刚", "想个聪明的办法解决", "找朋友一起商量", "默默努力解决"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
+    m_questions.append({"你最喜欢哪种魔法课？",{"黑魔法防御术", "魔药学", "天文学", "草药学"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
+    m_questions.append({"如果你的朋友被欺负了，你会？",{"直接站出来保护他", "暗中用计谋报复对方", "帮他分析问题所在", "陪着他安慰他"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
+    m_questions.append({"你希望别人怎么评价你？",{"勇敢", "野心", "聪明", "忠诚"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
 }
 
-void SortingPage::clearLayout(QLayout *layout) {
-    if (!layout) return;
-    QLayoutItem *item;
-    while ((item = layout->takeAt(0)) != nullptr) {
-        if (item->widget()) item->widget()->deleteLater();
-        delete item;
+void SortingPage::updatePageGeometry()
+{
+    const int pageWidth = 1280;
+    const int pageHeight = 720;
+
+    m_titleLabel->setGeometry(540, 50, 200, 60);
+
+    m_quizWidget->setGeometry(0, 0, pageWidth, pageHeight);
+    m_resultWidget->setGeometry(0, 0, pageWidth, pageHeight);
+
+    m_questionLabel->setGeometry((pageWidth - 800) / 2, 140, 800, 60);
+    m_resultLabel->setGeometry((pageWidth - 800) / 2, 120, 800, 300);
+
+    const int startX = (pageWidth - 760) / 2;
+    const int houseY = pageHeight - 270;
+
+    QList<QPushButton*> houseBtns = {m_btnG, m_btnS, m_btnR, m_btnH};
+    for (int i = 0; i < houseBtns.size(); ++i) {
+        houseBtns[i]->setGeometry(startX + i * 200, houseY, 160, 160);
+    }
+
+    for (int i = 0; i < m_optionBtns.size(); ++i) {
+        m_optionBtns[i]->setGeometry((pageWidth - 600) / 2, 220 + i * 70, 600, 50);
     }
 }
 
-void SortingPage::showQuestion(int idx) {
+void SortingPage::showQuestion(int idx)
+{
     if (idx >= m_questions.size()) {
         showResult();
         return;
@@ -107,20 +147,38 @@ void SortingPage::showQuestion(int idx) {
     const Question &q = m_questions[idx];
     m_questionLabel->setText(q.text);
 
-    clearLayout(m_optionsLayout);
+    for (QPushButton *btn : m_optionBtns) {
+        btn->hide();
+        btn->deleteLater();
+    }
+    m_optionBtns.clear();
 
     for (int i = 0; i < 4; ++i) {
-        QPushButton *btn = new QPushButton(q.options[i], this);
-        btn->setFixedSize(600, 50);
-        btn->setStyleSheet("font-size: 18px; background-color: white; color: #333; border: 1px solid #1B4D3E; border-radius: 5px;");
-        
-        // 用 lambda 捕获选项索引
+        QPushButton *btn = new QPushButton(q.options[i], m_quizWidget);
+        btn->setGeometry((1280 - 600) / 2, 220 + i * 70, 600, 50);
+        btn->setStyleSheet(
+            "QPushButton { font-size: 18px; background-color: white; color: #333; border: 1px solid #1B4D3E; border-radius: 5px; }"
+            "QPushButton:hover { background-color: #E8F5E9; border: 2px solid #1B4D3E; }"
+            "QPushButton:pressed { background-color: #C8E6C9; border: 2px solid #1B4D3E; }"
+            );
+        btn->setCursor(Qt::PointingHandCursor);
+
         connect(btn, &QPushButton::clicked, this, [this, i]() { onOptionClicked(i); });
-        m_optionsLayout->addWidget(btn, 0, Qt::AlignCenter);
+        m_optionBtns.append(btn);
+        btn->show();
     }
+
+    m_quizWidget->show();
+    m_resultWidget->hide();
+    m_questionLabel->show();
 }
 
-void SortingPage::onOptionClicked(int optionIdx) {
+void SortingPage::onOptionClicked(int optionIdx)
+{
+    if (m_current < 0 || m_current >= m_questions.size() || optionIdx < 0 || optionIdx >= 4) {
+        return;
+    }
+
     const Question &q = m_questions[m_current];
     m_scoreG += q.gScore[optionIdx];
     m_scoreS += q.sScore[optionIdx];
@@ -130,54 +188,93 @@ void SortingPage::onOptionClicked(int optionIdx) {
     showQuestion(m_current + 1);
 }
 
-void SortingPage::showResult() {
+void SortingPage::showResult()
+{
     m_quizWidget->hide();
     m_resultWidget->show();
 
-    // 计算百分比
-    int total = m_scoreG + m_scoreS + m_scoreR + m_scoreH;
-    if (total == 0) total = 1;
-    
-    int pG = (m_scoreG * 100) / total;
-    int pS = (m_scoreS * 100) / total;
-    int pR = (m_scoreR * 100) / total;
-    int pH = (m_scoreH * 100) / total;
+    const int total = qMax(1, m_scoreG + m_scoreS + m_scoreR + m_scoreH);
+    const int pG = m_scoreG * 100 / total;
+    const int pS = m_scoreS * 100 / total;
+    const int pR = m_scoreR * 100 / total;
+    const int pH = m_scoreH * 100 / total;
 
-        // 找出分数最高的学院
-    QString topHouseName = "格兰芬多";
+    const QString fallbackText = QStringLiteral("格兰芬多：%1%  |  斯莱特林：%2%  |  拉文克劳：%3%  |  赫奇帕奇：%4%\n\n（剧情加载失败，请检查游戏资源文件）")
+                                     .arg(pG).arg(pS).arg(pR).arg(pH);
+
+    auto handleFailure = [this, &fallbackText](const QString &reason) {
+        qWarning() << "分院结果加载失败：" << reason;
+        m_resultLabel->setText(fallbackText);
+    };
+
+    QString topHouseName = QStringLiteral("格兰芬多");
     int maxScore = m_scoreG;
-    if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = "斯莱特林"; }
-    if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = "拉文克劳"; }
-    if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = "赫奇帕奇"; }
+    if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = QStringLiteral("斯莱特林"); }
+    if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = QStringLiteral("拉文克劳"); }
+    if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = QStringLiteral("赫奇帕奇"); }
 
-    QString resultText = QString(
-        "测试完成！\n\n"
-        "格兰芬多：%1%\n"
-        "斯莱特林：%2%\n"
-        "拉文克劳：%3%\n"
-        "赫奇帕奇：%4%\n\n"
-        "帽子说：你的心里 %5 占了最大一块，\n"
-        "但帽子最看重的，永远是你自己的选择。\n"
-        "请点选你心仪的学院："
-    ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName); // 把 %5 填进去
+    const QString filePath = QStringLiteral(":/assets/data/story.json");
+    QFile file(filePath);
 
-    m_resultLabel->setText(resultText);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        handleFailure("无法打开文件 " + filePath);
+        return;
+    }
 
+    const QByteArray jsonData = file.readAll();
+    file.close();
+
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(jsonData, &parseError);
+
+    if (parseError.error != QJsonParseError::NoError) { handleFailure("JSON 解析错误"); return; }
+    if (!document.isObject()) { handleFailure("JSON 根节点不是对象"); return; }
+
+    const QJsonObject rootObject = document.object();
+    const QJsonValue nodesValue = rootObject.value("nodes");
+
+    if (!nodesValue.isArray()) { handleFailure("缺少 nodes 数组"); return; }
+
+    const QJsonArray nodes = nodesValue.toArray();
+    QString resultTemplate;
+
+    for (const QJsonValue &nodeValue : nodes) {
+        if (!nodeValue.isObject()) continue;
+        const QJsonObject nodeObject = nodeValue.toObject();
+        if (nodeObject.value("id").toString() != QStringLiteral("sorting_result")) continue;
+
+        const QJsonValue textValue = nodeObject.value("text");
+        if (!textValue.isString()) { handleFailure("text 字段不是字符串"); return; }
+
+        resultTemplate = textValue.toString().trimmed();
+        break;
+    }
+
+    if (resultTemplate.isEmpty()) {
+        handleFailure("未找到有效的 sorting_result 剧情文本");
+        return;
+    }
+
+    resultTemplate.replace(QStringLiteral("[top_house]"), topHouseName);
+    const QString resultText = QString(resultTemplate).arg(pG).arg(pS).arg(pR).arg(pH);
     m_resultLabel->setText(resultText);
 }
 
-void SortingPage::onHouseClicked(const QString& house) {
-    // 把学院名写进存档
-    GameData::instance().save().house = house;
-
-    // 发信号通知 MainWindow 切页
+void SortingPage::onHouseClicked(const QString& house)
+{
     emit finished(house);
 }
 
-void SortingPage::resetQuiz() {
+void SortingPage::resetQuiz()
+{
     m_current = 0;
-    m_scoreG = 0; m_scoreS = 0; m_scoreR = 0; m_scoreH = 0;
-    m_quizWidget->show();
+    m_scoreG = 0;
+    m_scoreS = 0;
+    m_scoreR = 0;
+    m_scoreH = 0;
+
     m_resultWidget->hide();
-    showQuestion(0); // 重新从第一题开始
+    m_quizWidget->show();
+
+    showQuestion(0);
 }

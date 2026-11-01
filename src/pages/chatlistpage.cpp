@@ -1,82 +1,73 @@
+
 #include "chatlistpage.h"
 
 #include <QLabel>
 #include <QPushButton>
 #include <QPixmap>
 
-// 半透明红色调试按钮样式
-static const QString debugButtonStyle =
-    "QPushButton {"
-    "    background: rgba(255, 0, 0, 100);"
-    "    border: 1px solid red;"
-    "}";
-
 ChatListPage::ChatListPage(QWidget *parent)
-    : QDialog(parent),
-    m_backgroundLabel(nullptr),
-    m_harryButton(nullptr),
-    m_hermioneButton(nullptr),
-    m_ronButton(nullptr),
-    m_dracoButton(nullptr),
-    m_backButton(nullptr)
+    : QDialog(parent)
 {
-    // 拉长为 600x800
-    setFixedSize(600, 800);
     setWindowTitle("聊天列表");
+    setFixedSize(480, 800);
 
-    // ==================== 背景图片 ====================
-
+    // 背景图片
     m_backgroundLabel = new QLabel(this);
-    m_backgroundLabel->setGeometry(0, 0, 600, 800);
+    m_backgroundLabel->setGeometry(0, 0, 480, 800);
+    m_backgroundLabel->setPixmap(
+        QPixmap(":/images/assets/images/reference/ref_chat_list_v1.png")
+            .scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+        );
+    m_backgroundLabel->setScaledContents(true);
 
-    QPixmap backgroundPixmap(":/images/assets/images/reference/ref_chat_list_v1.png");
+    // 角色按钮统一样式
+    QString buttonStyle =
+        "QPushButton {"
+        "background-color: rgba(255, 0, 0, 80);"
+        "border: 1px solid rgba(255, 255, 255, 120);"
+        "color: white;"
+        "font-size: 18px;"
+        "}"
+        "QPushButton:hover {"
+        "background-color: rgba(255, 0, 0, 130);"
+        "}";
 
-    if (!backgroundPixmap.isNull()) {
-        // 强制拉伸铺满，绝对不裁剪任何边缘
-        m_backgroundLabel->setPixmap(
-            backgroundPixmap.scaled(600, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-            );
-    }
-
-    m_backgroundLabel->lower();
-
-    // ==================== 角色列表按钮 ====================
-    // 坐标基于 600x800 重新计算
-
-    m_harryButton = new QPushButton(this);
-    m_harryButton->setGeometry(70, 140, 460, 120);
-    m_harryButton->setStyleSheet(debugButtonStyle);
+    // Harry
+    m_harryButton = new QPushButton("哈利", this);
+    m_harryButton->setGeometry(56, 144, 368, 96);
+    m_harryButton->setStyleSheet(buttonStyle);
     m_harryButton->setAutoDefault(false);
     m_harryButton->setDefault(false);
 
-    m_hermioneButton = new QPushButton(this);
-    m_hermioneButton->setGeometry(70, 280, 460, 120);
-    m_hermioneButton->setStyleSheet(debugButtonStyle);
+    // Hermione
+    m_hermioneButton = new QPushButton("赫敏", this);
+    m_hermioneButton->setGeometry(56, 264, 368, 96);
+    m_hermioneButton->setStyleSheet(buttonStyle);
     m_hermioneButton->setAutoDefault(false);
     m_hermioneButton->setDefault(false);
 
-    m_ronButton = new QPushButton(this);
-    m_ronButton->setGeometry(70, 420, 460, 120);
-    m_ronButton->setStyleSheet(debugButtonStyle);
+    // Ron
+    m_ronButton = new QPushButton("罗恩", this);
+    m_ronButton->setGeometry(56, 384, 368, 96);
+    m_ronButton->setStyleSheet(buttonStyle);
     m_ronButton->setAutoDefault(false);
     m_ronButton->setDefault(false);
 
-    m_dracoButton = new QPushButton(this);
-    m_dracoButton->setGeometry(70, 560, 460, 120);
-    m_dracoButton->setStyleSheet(debugButtonStyle);
+    // Draco
+    m_dracoButton = new QPushButton("德拉科", this);
+    m_dracoButton->setGeometry(56, 504, 368, 96);
+    m_dracoButton->setStyleSheet(buttonStyle);
     m_dracoButton->setAutoDefault(false);
     m_dracoButton->setDefault(false);
 
-    // ==================== 底部返回按钮 ====================
-
-    m_backButton = new QPushButton(this);
-    m_backButton->setGeometry(70, 710, 100, 60);
-    m_backButton->setStyleSheet(debugButtonStyle);
+    // 返回按钮
+    m_backButton = new QPushButton("返回", this);
+    m_backButton->setGeometry(56, 704, 80, 48);
+    m_backButton->setStyleSheet(buttonStyle);
     m_backButton->setAutoDefault(false);
     m_backButton->setDefault(false);
 
-    // ==================== 信号连接 ====================
-
+    // 角色选择信号
     connect(m_harryButton, &QPushButton::clicked, this, [this]() {
         emit characterSelected("harry");
     });
@@ -93,6 +84,7 @@ ChatListPage::ChatListPage(QWidget *parent)
         emit characterSelected("draco");
     });
 
-    // 左上角自带的返回按钮点击时退出
-    connect(m_backButton, &QPushButton::clicked, this, &ChatListPage::requestBack);
+    // 返回按钮
+    connect(m_backButton, &QPushButton::clicked,
+            this, &ChatListPage::requestBack);
 }

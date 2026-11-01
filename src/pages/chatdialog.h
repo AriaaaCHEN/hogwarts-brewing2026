@@ -1,3 +1,4 @@
+
 #ifndef CHATDIALOG_H
 #define CHATDIALOG_H
 

@@ -1,11 +1,10 @@
 #include "mainwindow.h"
-#include <QStackedWidget>
+
+#include <QApplication>
 #include <QPushButton>
-#include <QKeyEvent>
-#include <QResizeEvent>
-#include <QMessageBox>
 #include <QDebug>
 #include <QTimer>
+
 #include "gamedata.h"
 
 #include "pages/titlepage.h"
@@ -20,80 +19,124 @@
 #include "pages/menudialog.h"
 #include "pages/taskdialog.h"
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
-    showFullScreen();
-    setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+{
+    // MainWindow 只负责调度，不显示主窗口
+    hide();
 
-    // 1. 创建固定 1280x720 的居中外层容器
-    m_centralWidget = new QWidget(this);
-    m_centralWidget->setFixedSize(1280, 720);
-    setCentralWidget(m_centralWidget);
+    // ==========================================
+    // 1. 创建六个独立游戏页面 (B的多窗口架构)
+    // ==========================================
+    m_titlePage = new TitlePage(nullptr);
+    m_sortingPage = new SortingPage(nullptr);
+    m_sortingHatPage = new SortingHatPage(nullptr);
+    m_storyPage = new StoryPage(nullptr);
+    m_brewingPage = new BrewingPage(nullptr);
+    m_dialogPage = new DialogPage(nullptr);
 
-    // 2. 创建核心页面堆栈，填满容器
-    m_stack = new QStackedWidget(m_centralWidget);
-    m_stack->setGeometry(0, 0, 1280, 720);
+    // 设置独立窗口标题和大小
+    m_titlePage->setWindowTitle("霍格沃茨：魔药试炼");
+    m_titlePage->setFixedSize(1280, 720);
 
-    // 3. 实例化所有页面
-    m_titlePage      = new TitlePage(m_stack);
-    m_sortingHatPage = new SortingHatPage(m_stack);
-    m_sortingPage    = new SortingPage(m_stack);
-    m_storyPage      = new StoryPage(m_stack);
-    m_brewingPage    = new BrewingPage(m_stack);
-    m_dialogPage     = new DialogPage(m_stack);
+    m_sortingPage->setWindowTitle("分院仪式");
+    m_sortingPage->setFixedSize(1280, 720);
 
-    // 实例化弹窗（独立系统窗口）
+    m_sortingHatPage->setWindowTitle("分院帽");
+    m_sortingHatPage->setFixedSize(1280, 720);
+
+    m_storyPage->setWindowTitle("剧情");
+    m_storyPage->setFixedSize(1280, 720);
+
+    m_brewingPage->setWindowTitle("魔药试炼");
+    m_brewingPage->setFixedSize(1280, 720);
+
+    m_dialogPage->setWindowTitle("角色对话");
+    m_dialogPage->setFixedSize(1280, 720);
+
+    // ==========================================
+    // 2. 创建弹窗
+    // ==========================================
     m_chatListPage = new ChatListPage(this);
     m_chatDialog = new ChatDialog(this);
     m_menuDialog = new MenuDialog(this);
     m_taskDialog = new TaskDialog(this);
 
-    // 加入页面堆栈
-    m_stack->addWidget(m_titlePage);
-    m_stack->addWidget(m_sortingHatPage);
-    m_stack->addWidget(m_sortingPage);
-    m_stack->addWidget(m_storyPage);
-    m_stack->addWidget(m_brewingPage);
-    m_stack->addWidget(m_dialogPage);
-
-    // 4. 对接 P1 标题页
+    // ==========================================
+    // 3. 对接标题页
+    // ==========================================
     connect(m_titlePage, &TitlePage::startClicked, this, [this]() {
-        m_stack->setCurrentWidget(m_sortingHatPage);
+        hideAllPages();
+        m_sortingHatPage->show();
     });
+
     connect(m_titlePage, &TitlePage::continueClicked, this, &MainWindow::continueGame);
+
     connect(m_titlePage, &TitlePage::introClicked, this, [this]() {
-        IntroDialog dlg(this);
+        IntroDialog dlg(m_titlePage);
         dlg.exec();
     });
-    connect(m_titlePage, &TitlePage::exitClicked, this, &QWidget::close);
 
-    // 5. 对接分院帽前置页
+    connect(m_titlePage, &TitlePage::exitClicked, this, []() {
+        QApplication::quit();
+    });
+
+    // ==========================================
+    // 4. 对接分院帽前置页
+    // ==========================================
     connect(m_sortingHatPage, &SortingHatPage::introFinished, this, &MainWindow::showSorting);
 
-    // 6. 对接分院答题页
+    // ==========================================
+    // 5. 对接分院答题页
+    // ==========================================
     connect(m_sortingPage, &SortingPage::finished, this, [this](const QString& house) {
         GameData::instance().save().house = house;
         GameData::instance().saveToDisk();
         showBrewing(0);
     });
 
-    // 7. 对接 B (BrewingPage) 任务完成逻辑
+    // ==========================================
+    // 6. 【核心融合】对接魔药台任务完成逻辑 (A的星级与任务赋值)
+    // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        Q_UNUSED(stars);
-        if (taskId == 0) showStory("hagrid_end_tutorial");
-        else if (taskId == 1) showStory("hermione_unlock");
-        else if (taskId == 2) showStory("house_friend_unlock");
+        // A写的星级累加
+        GameData::instance().save().stars += stars;
 
-        GameData::instance().save().currentTask = taskId + 1;
+        if (taskId == 0) {
+            showStory("hagrid_end_tutorial");
+            GameData::instance().save().currentTask = 1;
+        } else if (taskId == 1) {
+            showStory("hermione_unlock");
+            GameData::instance().save().currentTask = 2;
+        } else if (taskId == 2) {
+            showStory("house_friend_unlock");
+            GameData::instance().save().currentTask = 3;
+        }
+
         GameData::instance().saveToDisk();
     });
 
     // ==========================================
-    // 8. 聊天列表和聊天详情
+    // 7. 【核心融合】对接剧情页 (A写的剧情看完了去哪)
+    // ==========================================
+    connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
+        int task = GameData::instance().save().currentTask;
+        if (task == 1) {
+            showBrewing(1);
+        } else if (task == 2) {
+            showBrewing(2);
+        } else {
+            showTitle();
+        }
+    });
+
+    // ==========================================
+    // 8. 聊天列表和聊天详情 (B的弹窗逻辑)
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
-        QPoint dialogPos = mapToGlobal(rect().center() - m_chatListPage->rect().center());
+        QPoint dialogPos = m_brewingPage->geometry().center() - m_chatListPage->rect().center();
         m_chatListPage->move(dialogPos);
-        m_chatListPage->exec();
+        m_chatListPage->open();
     });
 
     connect(m_chatListPage, &ChatListPage::requestBack, this, [this]() {
@@ -103,10 +146,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
         Q_UNUSED(charId);
         m_chatListPage->hide();
-        QPoint dialogPos = mapToGlobal(rect().center() - m_chatDialog->rect().center());
+        QPoint dialogPos = m_brewingPage->geometry().center() - m_chatDialog->rect().center();
         m_chatDialog->move(dialogPos);
-        m_chatDialog->exec();
-        m_chatListPage->show();
+        m_chatDialog->open();
+    });
+
+    connect(m_chatDialog, &QDialog::finished, this, [this](int result) {
+        Q_UNUSED(result);
+        m_chatListPage->open();
     });
 
     connect(m_chatDialog, &ChatDialog::requestBack, this, [this]() {
@@ -121,10 +168,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
 
     // ==========================================
-    // 9. 接入菜单弹窗
+    // 9. 接入菜单弹窗 (B的逻辑)
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
-        QPoint dialogPos = mapToGlobal(rect().center() - m_menuDialog->rect().center());
+        QPoint dialogPos = m_brewingPage->geometry().center() - m_menuDialog->rect().center();
         m_menuDialog->move(dialogPos);
         m_menuDialog->exec();
     });
@@ -134,63 +181,98 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         GameData::instance().saveToDisk();
         qDebug() << "游戏已手动保存！";
     });
-    connect(m_menuDialog, &MenuDialog::exitClicked, this, &QWidget::close);
+    connect(m_menuDialog, &MenuDialog::exitClicked, this, []() {
+        QApplication::quit();
+    });
 
     // ==========================================
-    // 10. 接入任务弹窗
+    // 10. 接入任务弹窗 (B的逻辑)
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navTaskClicked, this, [this]() {
         int currentTask = GameData::instance().save().currentTask;
         m_taskDialog->updateTaskInfo(currentTask);
-
-        QPoint dialogPos = mapToGlobal(rect().center() - m_taskDialog->rect().center());
+        QPoint dialogPos = m_brewingPage->geometry().center() - m_taskDialog->rect().center();
         m_taskDialog->move(dialogPos);
         m_taskDialog->exec();
     });
 
     connect(m_taskDialog, &TaskDialog::resumeClicked, m_taskDialog, &TaskDialog::accept);
 
+    // ==========================================
     // 11. 其他信号
+    // ==========================================
     connect(m_brewingPage, &BrewingPage::requestBack, this, &MainWindow::showTitle);
     connect(m_brewingPage, &BrewingPage::potionBrewed, this, [](const QString& recipeId, bool success) {
         qDebug() << "收到魔药台信号 - 药水:" << recipeId << " 是否成功:" << success;
     });
 
+    // ==========================================
+    // 12. 显示第一个页面
+    // ==========================================
     showTitle();
 }
 
-MainWindow::~MainWindow() {}
+MainWindow::~MainWindow()
+{
+    delete m_titlePage;
+    delete m_sortingPage;
+    delete m_sortingHatPage;
+    delete m_storyPage;
+    delete m_brewingPage;
+    delete m_dialogPage;
+}
 
-void MainWindow::showTitle() {
+void MainWindow::hideAllPages()
+{
+    m_titlePage->hide();
+    m_sortingPage->hide();
+    m_sortingHatPage->hide();
+    m_storyPage->hide();
+    m_brewingPage->hide();
+    m_dialogPage->hide();
+}
+
+void MainWindow::showTitle()
+{
     if (m_brewingPage) m_brewingPage->pauseBrewing();
+    hideAllPages();
     m_titlePage->refreshContinueState();
-    m_stack->setCurrentWidget(m_titlePage);
+    m_titlePage->show();
 }
 
-void MainWindow::showSorting() {
+void MainWindow::showSorting()
+{
+    hideAllPages();
     m_sortingPage->resetQuiz();
-    m_stack->setCurrentWidget(m_sortingPage);
+    m_sortingPage->show();
 }
 
-void MainWindow::showStory(const QString& nodeId) {
+void MainWindow::showStory(const QString& nodeId)
+{
     if (m_brewingPage) m_brewingPage->pauseBrewing();
+    hideAllPages();
     m_storyPage->setNode(nodeId);
-    m_stack->setCurrentWidget(m_storyPage);
+    m_storyPage->show();
 }
 
-void MainWindow::showBrewing(int taskId) {
+void MainWindow::showBrewing(int taskId)
+{
     if (m_brewingPage) m_brewingPage->pauseBrewing();
+    hideAllPages();
     m_brewingPage->setupTask(taskId);
-    m_stack->setCurrentWidget(m_brewingPage);
+    m_brewingPage->show();
 }
 
-void MainWindow::showDialog(const QString& charId) {
+void MainWindow::showDialog(const QString& charId)
+{
     if (m_brewingPage) m_brewingPage->pauseBrewing();
+    hideAllPages();
     m_dialogPage->setCharacter(charId);
-    m_stack->setCurrentWidget(m_dialogPage);
+    m_dialogPage->show();
 }
 
-void MainWindow::continueGame() {
+void MainWindow::continueGame()
+{
     if (GameData::instance().loadFromDisk()) {
         int task = GameData::instance().save().currentTask;
         if (task == 0) showBrewing(0);
@@ -199,26 +281,4 @@ void MainWindow::continueGame() {
     } else {
         showSorting();
     }
-}
-
-void MainWindow::resizeEvent(QResizeEvent *event) {
-    QMainWindow::resizeEvent(event);
-    if (m_centralWidget) {
-        int x = (width() - 1280) / 2;
-        int y = (height() - 720) / 2;
-        m_centralWidget->move(x, y);
-    }
-}
-
-void MainWindow::keyPressEvent(QKeyEvent *event) {
-    if (event->key() == Qt::Key_Escape) {
-        if (m_stack->currentWidget() == m_titlePage) {
-            int ret = QMessageBox::question(this, "退出", "确定要退出游戏吗？",
-                                            QMessageBox::Yes | QMessageBox::No);
-            if (ret == QMessageBox::Yes) close();
-        } else {
-            showTitle();
-        }
-    }
-    QMainWindow::keyPressEvent(event);
 }

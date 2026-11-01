@@ -1,24 +1,26 @@
+
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <QMainWindow>
 #include <QString>
 
-class QStackedWidget;
-class QWidget;
 class TitlePage;
 class SortingPage;
 class SortingHatPage;
 class StoryPage;
 class BrewingPage;
 class DialogPage;
+
 class ChatListPage;
 class ChatDialog;
 class MenuDialog;
 class TaskDialog;
 
-class MainWindow : public QMainWindow {
+class MainWindow : public QMainWindow
+{
     Q_OBJECT
+
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
@@ -30,28 +32,23 @@ public:
     void showDialog(const QString& charId);
     void continueGame();
 
-protected:
-    void keyPressEvent(QKeyEvent *event) override;
-    void resizeEvent(QResizeEvent *event) override;
-
 private:
-    QWidget *m_centralWidget = nullptr;
-    QStackedWidget *m_stack = nullptr;
+    // 隐藏所有游戏页面
+    void hideAllPages();
 
-    TitlePage   *m_titlePage   = nullptr;
-    SortingPage *m_sortingPage = nullptr;
-    SortingHatPage *m_sortingHatPage = nullptr;
-    StoryPage   *m_storyPage   = nullptr;
-    BrewingPage *m_brewingPage = nullptr;
-    DialogPage  *m_dialogPage  = nullptr;
+    // 六个独立游戏页面
+    TitlePage *m_titlePage;
+    SortingPage *m_sortingPage;
+    SortingHatPage *m_sortingHatPage;
+    StoryPage *m_storyPage;
+    BrewingPage *m_brewingPage;
+    DialogPage *m_dialogPage;
 
-    // 聊天模块
-    ChatListPage *m_chatListPage = nullptr;
-    ChatDialog   *m_chatDialog   = nullptr;
-
-    // 菜单与任务弹窗
-    MenuDialog   *m_menuDialog   = nullptr;
-    TaskDialog   *m_taskDialog   = nullptr;
+    // 弹窗
+    ChatListPage *m_chatListPage;
+    ChatDialog *m_chatDialog;
+    MenuDialog *m_menuDialog;
+    TaskDialog *m_taskDialog;
 };
 
-#endif // MAINWINDOW_H
+#endif
