@@ -37,6 +37,7 @@ private:
     int m_scoreR = 0;
     int m_scoreH = 0;
 
+    QLabel *m_titleLabel = nullptr; // 新增：顶部大标题
     QLabel *m_questionLabel = nullptr;
     QList<QPushButton*> m_optionBtns;
 

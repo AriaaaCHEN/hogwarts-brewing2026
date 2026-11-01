@@ -25,14 +25,20 @@ SortingPage::SortingPage(QWidget *parent)
     pagePalette.setColor(QPalette::Window, QColor("#F5EBD2"));
     setPalette(pagePalette);
 
-    // ================= 答题区 =================
+    // ================= 顶部大标题 =================
+    m_titleLabel = new QLabel("分院仪式", this);
+    QFont titleFont("Microsoft YaHei", 28, QFont::Bold);
+    m_titleLabel->setFont(titleFont);
+    m_titleLabel->setStyleSheet("color: #1B4D3E;");
+    m_titleLabel->setAlignment(Qt::AlignCenter);
 
+    // ================= 答题区 =================
     m_quizWidget = new QWidget(this);
     m_quizWidget->setStyleSheet("background: transparent;");
 
-    m_questionLabel = new QLabel("题目", m_quizWidget);
+    m_questionLabel = new QLabel("题目加载中...", m_quizWidget);
 
-    QFont qFont("Microsoft YaHei", 24, QFont::Bold);
+    QFont qFont("Microsoft YaHei", 22, QFont::Bold);
 
     m_questionLabel->setFont(qFont);
     m_questionLabel->setStyleSheet("color: #1B4D3E;");
@@ -40,7 +46,6 @@ SortingPage::SortingPage(QWidget *parent)
     m_questionLabel->setWordWrap(true);
 
     // ================= 结果区 =================
-
     m_resultWidget = new QWidget(this);
     m_resultWidget->setStyleSheet("background: transparent;");
 
@@ -51,7 +56,6 @@ SortingPage::SortingPage(QWidget *parent)
     m_resultLabel->setWordWrap(true);
 
     // ================= 学院按钮 =================
-
     QFont houseFont("Microsoft YaHei", 16);
 
     m_btnG = new QPushButton("格兰芬多", m_resultWidget);
@@ -82,7 +86,7 @@ SortingPage::SortingPage(QWidget *parent)
 
         btn->setFont(houseFont);
 
-        // 保留学院代表色，增加悬停和按下反馈（去掉了禁用样式）
+        // 保留学院代表色，增加悬停和按下反馈
         btn->setStyleSheet(
             QString(
                 "QPushButton {"
@@ -127,6 +131,7 @@ SortingPage::SortingPage(QWidget *parent)
 
 void SortingPage::initQuestions()
 {
+    m_questions.clear();
     m_questions.append({"开学第一天早上，你最期待什么？",{"去球场看魁地奇训练", "在图书馆翻到一本禁书", "和室友一起吃早餐交朋友", "想想新学期怎么当上干部"},{3, 0, 0, 0},{0, 0, 0, 3},{0, 3, 0, 0},{0, 0, 3, 0}});
     m_questions.append({"遇到困难时，你倾向于？",{"直接冲上去硬刚", "想个聪明的办法解决", "找朋友一起商量", "默默努力解决"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
     m_questions.append({"你最喜欢哪种魔法课？",{"黑魔法防御术", "魔药学", "天文学", "草药学"},{3, 0, 0, 0},{0, 3, 0, 0},{0, 0, 3, 0},{0, 0, 0, 3}});
@@ -139,12 +144,20 @@ void SortingPage::updatePageGeometry()
     const int pageWidth = 1280;
     const int pageHeight = 720;
 
+    // 顶部标题
+    m_titleLabel->setGeometry(540, 50, 200, 60);
+
+    // 答题区和结果区覆盖整个页面
     m_quizWidget->setGeometry(0, 0, pageWidth, pageHeight);
     m_resultWidget->setGeometry(0, 0, pageWidth, pageHeight);
 
-    m_questionLabel->setGeometry((pageWidth - 800) / 2, 100, 800, 60);
+    // 题目文字居中
+    m_questionLabel->setGeometry((pageWidth - 800) / 2, 120, 800, 60);
+
+    // 结果文字区域居中
     m_resultLabel->setGeometry((pageWidth - 800) / 2, 100, 800, 300);
 
+    // 四个学院按钮整体居中
     const int startX = (pageWidth - 760) / 2;
     const int houseY = pageHeight - 270;
 
@@ -154,6 +167,7 @@ void SortingPage::updatePageGeometry()
         houseBtns[i]->setGeometry(startX + i * 200, houseY, 160, 160);
     }
 
+    // 选项按钮（在 showQuestion 中创建）
     for (int i = 0; i < m_optionBtns.size(); ++i) {
         m_optionBtns[i]->setGeometry((pageWidth - 600) / 2, 200 + i * 70, 600, 50);
     }
@@ -185,6 +199,9 @@ void SortingPage::showQuestion(int idx)
             "QPushButton:hover { background-color: #E8F5E9; border: 2px solid #1B4D3E; }"
             "QPushButton:pressed { background-color: #C8E6C9; border: 2px solid #1B4D3E; }"
             );
+
+        // 鼠标悬浮变成小手
+        btn->setCursor(Qt::PointingHandCursor);
 
         connect(btn, &QPushButton::clicked, this, [this, i]() { onOptionClicked(i); });
         m_optionBtns.append(btn);
@@ -225,18 +242,20 @@ void SortingPage::showResult()
     const QString fallbackText = QStringLiteral("格兰芬多：%1%  |  斯莱特林：%2%  |  拉文克劳：%3%  |  赫奇帕奇：%4%\n\n（剧情加载失败，请检查游戏资源文件）")
                                      .arg(pG).arg(pS).arg(pR).arg(pH);
 
-    // 【修改】不 return，也不禁用按钮，失败了直接给兜底文本
+    // 统一失败处理：显示兜底百分比
     auto handleFailure = [this, &fallbackText](const QString &reason) {
         qWarning() << "分院结果加载失败：" << reason;
         m_resultLabel->setText(fallbackText);
     };
 
+    // 找出分数最高的学院
     QString topHouseName = QStringLiteral("格兰芬多");
     int maxScore = m_scoreG;
     if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = QStringLiteral("斯莱特林"); }
     if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = QStringLiteral("拉文克劳"); }
     if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = QStringLiteral("赫奇帕奇"); }
 
+    // 读取 JSON 剧情
     const QString filePath = QStringLiteral(":/assets/data/story.json");
     QFile file(filePath);
 
@@ -279,6 +298,7 @@ void SortingPage::showResult()
         return;
     }
 
+    // 替换并展示
     resultTemplate.replace(QStringLiteral("[top_house]"), topHouseName);
     const QString resultText = QString(resultTemplate).arg(pG).arg(pS).arg(pR).arg(pH);
     m_resultLabel->setText(resultText);
@@ -286,7 +306,7 @@ void SortingPage::showResult()
 
 void SortingPage::onHouseClicked(const QString& house)
 {
-    GameData::instance().save().house = house;
+    // 只发信号，由 MainWindow 统一保存，删除了重复保存
     emit finished(house);
 }
 
