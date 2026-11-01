@@ -181,7 +181,7 @@ QString SortingHatPage::loadStoryText() const
 
     const QJsonArray nodes = nodesValue.toArray();
 
-    // 查找 sorting_intro 节点
+    // 查找 sorting_start 节点
     for (const QJsonValue &nodeValue : nodes) {
         if (!nodeValue.isObject()) {
             continue;
@@ -190,30 +190,35 @@ QString SortingHatPage::loadStoryText() const
         const QJsonObject nodeObject = nodeValue.toObject();
 
         if (nodeObject.value("id").toString()
-            != QStringLiteral("sorting_intro")) {
+            != QStringLiteral("sorting_start")) {
             continue;
         }
 
-        const QJsonValue textValue = nodeObject.value("text");
+        // 【关键修复】D 的 JSON 用的是 lines 数组，而不是 text 字符串
+        QJsonValue linesValue = nodeObject.value("lines");
+        QString storyText = "";
 
-        if (!textValue.isString()) {
-            qWarning() << "sorting_intro 节点缺少有效的 text 字段。";
-
-            return QStringLiteral("剧情加载失败，剧情文本格式不正确。");
+        if (linesValue.isArray()) {
+            QJsonArray linesArray = linesValue.toArray();
+            for (const QJsonValue &lineVal : linesArray) {
+                storyText += lineVal.toString() + "\n";
+            }
+        } else {
+            // 如果以后 D 改成了 text，这里也能兼容
+            storyText = nodeObject.value("text").toString();
         }
 
-        const QString storyText = textValue.toString().trimmed();
+        storyText = storyText.trimmed();
 
         if (storyText.isEmpty()) {
-            qWarning() << "sorting_intro 节点的剧情文本为空。";
-
+            qWarning() << "sorting_start 节点的剧情文本为空。";
             return QStringLiteral("剧情加载失败，剧情文本为空。");
         }
 
         return storyText;
     }
 
-    qWarning() << "没有找到 id 为 sorting_intro 的剧情节点。";
+    qWarning() << "没有找到 id 为 sorting_start 的剧情节点。";
 
     return QStringLiteral("剧情加载失败，没有找到分院剧情。");
 }
