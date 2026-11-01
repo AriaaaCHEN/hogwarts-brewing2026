@@ -5,15 +5,11 @@
 #include <QList>
 #include <QString>
 #include <QStringList>
-#include <QMap>
 #include <QTimer>
-#include "gamedata.h"
 
 class QLabel;
 class QPushButton;
 class QProgressBar;
-class QHideEvent;
-class QShowEvent;
 
 class BrewingPage : public QWidget
 {
@@ -21,92 +17,65 @@ class BrewingPage : public QWidget
 
 public:
     explicit BrewingPage(QWidget *parent = nullptr);
-
-    // 切换/初始化当前任务。任务完成后可通过再次调用该函数开始新任务。
     void setupTask(int taskId);
-
-public slots:
-    void startBrewing();
-    void pauseBrewing();
 
 signals:
     void potionBrewed(const QString &recipeId, bool success);
     void taskFinished(int taskId, int stars);
     void requestBack();
+
+    // 【新增】右上角导航信号
     void navMenuClicked();
     void navTaskClicked();
     void navDialogClicked();
 
-protected:
-    void hideEvent(QHideEvent *event) override;
-    void showEvent(QShowEvent *event) override;
+public slots:
+    void startBrewing();
 
 private slots:
     void onSlotClicked();
-    void onMaterialClicked(const QString &materialId);
+    void onMaterialClicked(const QString &materialName);
     void onDoseMinusClicked();
     void onDosePlusClicked();
-    void onStirClicked();
     void onBrewTimerTimeout();
-    void onResetClicked();
 
 private:
-    static constexpr int SLOT_COUNT = 4;
-
     QLabel *topInfoLabel = nullptr;
-    QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
+    QPushButton *navBtns[3] = {nullptr}; // 0:菜单, 1:任务, 2:对话
 
     QList<QPushButton *> materialBtns;
     QStringList materialNames;
-    QStringList materialIds;
 
-    QPushButton *slotBtns[SLOT_COUNT] = {nullptr, nullptr, nullptr, nullptr};
-    QPushButton *minusBtn[SLOT_COUNT] = {nullptr, nullptr, nullptr, nullptr};
-    QLabel *doseLabel[SLOT_COUNT] = {nullptr, nullptr, nullptr, nullptr};
-    QPushButton *plusBtn[SLOT_COUNT] = {nullptr, nullptr, nullptr, nullptr};
+    static constexpr int SLOT_COUNT = 4;
+    QPushButton *slotBtns[SLOT_COUNT] = {nullptr};
+    QPushButton *minusBtn[SLOT_COUNT] = {nullptr};
+    QLabel *doseLabel[SLOT_COUNT] = {nullptr};
+    QPushButton *plusBtn[SLOT_COUNT] = {nullptr};
 
-    QPushButton *stirBtn = nullptr;
     QPushButton *startBrewBtn = nullptr;
-    QPushButton *resetBtn = nullptr;
     QProgressBar *brewProgressBar = nullptr;
     QTimer *brewTimer = nullptr;
 
     int currentTaskId = 0;
-    QMap<QString, int> recipeProgress;
 
-    QString slotMaterials[SLOT_COUNT];
+    // 任务进度计数
+    int currentBottleCount = 0;
+    int targetBottleCount = 1;
+
+    QString slotMaterials[SLOT_COUNT] = {};
     int slotDoses[SLOT_COUNT] = {0, 0, 0, 0};
-    int stirCounts[SLOT_COUNT] = {0, 0, 0, 0};
     int selectedSlotIndex = -1;
 
     bool isBrewing = false;
-    bool isPaused = false;
-    bool currentTaskCompleted = false;
     int remainingSeconds = 0;
     int totalBrewSeconds = 0;
 
     void updateSlotHighlight();
     void updateSlotDisplay(int slotIndex);
-    void updateDoseColor(int slotIndex);
-    void updateTaskProgressLabel();
-    void setOperationEnabled(bool enabled);
+    void updateDoseColor(int slotIndex); // 【新增】变红辅助函数
     void clearSlots();
-    void clearSlotsAfter(int slotIndex);
-    void resetStirProgressFrom(int slotIndex);
-
-    int firstEmptySlot() const;
-    int lastOccupiedSlot() const;
-    bool canPlaceNextIngredient(int slotIndex);
-
-    Recipe findPartialRecipe() const;
-    QString identifyRecipeId() const;
-    QString identifyRecipeIdLoose() const;
-    bool checkRecipe(QString &recipeId) const;
-    int getBrewDuration(const QString &recipeId) const;
-
-    bool isTaskComplete() const;
-    bool isRecipeTargetComplete(const QString &recipeId) const;
-    QString materialDisplayName(const QString &materialId) const;
+    int getBrewDuration() const;
+    bool checkRecipe() const;
 };
 
 #endif // BREWINGPAGE_H
