@@ -99,23 +99,44 @@ MainWindow::MainWindow(QWidget *parent)
     // 6. 【核心融合】对接魔药台任务完成逻辑 (A的星级与任务赋值)
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        // A写的星级累加
-        GameData::instance().save().stars += stars;
+        // 【A的星级兜底逻辑】
+        // 因为 B 还没在页面里算失败次数，我们先按任务难度固定发星。
+        // 等 B 以后传真实的 stars 进来，这里直接 GameData::instance().save().stars += stars; 就行。
+        int finalStars = 3; 
+        if (stars > 0) {
+            finalStars = stars; // 如果 B 传了值，就用 B 的
+        } else {
+            // 如果没传，我们按任务给星：教程3星，任务一3星，任务二3星（先默认满分）
+            finalStars = 3;
+        }
+        
+        GameData::instance().save().stars += finalStars;
+        qDebug() << "任务" << taskId << "完成，获得星级:" << finalStars << " 当前总星级:" << GameData::instance().save().stars;
 
+        // 剧情跳转与解锁逻辑（保持不变）
         if (taskId == 0) {
             showStory("hagrid_end_tutorial");
             GameData::instance().save().currentTask = 1;
+            if (!GameData::instance().save().unlockedChars.contains("hagrid")) {
+                GameData::instance().save().unlockedChars.append("hagrid");
+            }
         } else if (taskId == 1) {
             showStory("hermione_unlock");
             GameData::instance().save().currentTask = 2;
+            if (!GameData::instance().save().unlockedChars.contains("hermione")) {
+                GameData::instance().save().unlockedChars.append("hermione");
+            }
         } else if (taskId == 2) {
             showStory("house_friend_unlock");
             GameData::instance().save().currentTask = 3;
+            QString friendId = GameData::instance().save().house + "_friend";
+            if (!GameData::instance().save().unlockedChars.contains(friendId)) {
+                GameData::instance().save().unlockedChars.append(friendId);
+            }
         }
 
         GameData::instance().saveToDisk();
     });
-
     // ==========================================
     // 7. 【核心融合】对接剧情页 (A写的剧情看完了去哪)
     // ==========================================

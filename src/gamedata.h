@@ -33,6 +33,12 @@ struct TaskDef {
     QList<QPair<QString, int>> targets;
 };
 
+// 星级评分规则（供 B 的 BrewingPage 和你的 MainWindow 使用）
+struct StarRule {
+    int maxStars = 3;
+    int failPenalty = 1; // 失败一次扣几星
+};
+
 struct SaveData {
     QString house;
     int currentTask = 0;
