@@ -14,6 +14,8 @@ class BrewingPage;
 class DialogPage;
 class ChatListPage;
 class ChatDialog;
+class MenuDialog;
+class TaskDialog;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -43,9 +45,13 @@ private:
     BrewingPage *m_brewingPage = nullptr;
     DialogPage  *m_dialogPage  = nullptr;
 
-    // 聊天模块指针
+    // 聊天模块
     ChatListPage *m_chatListPage = nullptr;
     ChatDialog   *m_chatDialog   = nullptr;
+
+    // 菜单与任务弹窗
+    MenuDialog   *m_menuDialog   = nullptr;
+    TaskDialog   *m_taskDialog   = nullptr;
 };
 
 #endif // MAINWINDOW_H

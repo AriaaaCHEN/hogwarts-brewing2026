@@ -26,7 +26,6 @@ signals:
 private:
     QLabel *m_backgroundLabel;
     QPushButton *m_backButton;
-    QPushButton *m_closeButton;
     QScrollArea *m_scrollArea;
     QWidget *m_contentWidget;
     QLineEdit *m_messageInput;

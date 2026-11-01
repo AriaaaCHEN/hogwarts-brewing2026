@@ -1,15 +1,15 @@
+#include "mainwindow.h"
 #include <QApplication>
-#include "src/mainwindow.h"
-#include "src/gamedata.h"
+#include "gamedata.h"
 
-int main(int argc, char *argv[])
-{
-    QApplication app(argc, argv);
-    
-    // 启动时先读一遍数据
-    GameData::instance().loadAll(); 
+int main(int argc, char *argv[]) {
+    QApplication a(argc, argv);
 
+    // 【关键】防止关闭弹窗时整个游戏退出
+    a.setQuitOnLastWindowClosed(false);
+
+    GameData::instance().loadAll();
     MainWindow w;
     w.show();
-    return app.exec();
+    return a.exec();
 }

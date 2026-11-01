@@ -17,9 +17,10 @@
 #include "pages/introdialog.h"
 #include "pages/chatlistpage.h"
 #include "pages/chatdialog.h"
+#include "pages/menudialog.h"
+#include "pages/taskdialog.h"
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
-    // 恢复你原来的代码
     showFullScreen();
     setWindowFlags(windowFlags() & ~Qt::WindowMaximizeButtonHint);
 
@@ -40,9 +41,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     m_brewingPage    = new BrewingPage(m_stack);
     m_dialogPage     = new DialogPage(m_stack);
 
-    // 实例化聊天模块
+    // 实例化弹窗（独立系统窗口）
     m_chatListPage = new ChatListPage(this);
     m_chatDialog = new ChatDialog(this);
+    m_menuDialog = new MenuDialog(this);
+    m_taskDialog = new TaskDialog(this);
 
     // 加入页面堆栈
     m_stack->addWidget(m_titlePage);
@@ -85,19 +88,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     });
 
     // ==========================================
-    // 8. 聊天列表和聊天详情弹窗 (新增部分)
+    // 8. 聊天列表和聊天详情
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
-        QWidget *mask = new QWidget(this);
-        mask->setGeometry(0, 0, width(), height());
-        mask->setStyleSheet("background-color: rgba(0, 0, 0, 160);");
-        mask->show();
-        mask->raise();
-
         QPoint dialogPos = mapToGlobal(rect().center() - m_chatListPage->rect().center());
         m_chatListPage->move(dialogPos);
         m_chatListPage->exec();
-        delete mask;
     });
 
     connect(m_chatListPage, &ChatListPage::requestBack, this, [this]() {
@@ -124,7 +120,37 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         });
     });
 
-    // 9. 其他信号
+    // ==========================================
+    // 9. 接入菜单弹窗
+    // ==========================================
+    connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
+        QPoint dialogPos = mapToGlobal(rect().center() - m_menuDialog->rect().center());
+        m_menuDialog->move(dialogPos);
+        m_menuDialog->exec();
+    });
+
+    connect(m_menuDialog, &MenuDialog::resumeClicked, m_menuDialog, &MenuDialog::accept);
+    connect(m_menuDialog, &MenuDialog::saveClicked, this, []() {
+        GameData::instance().saveToDisk();
+        qDebug() << "游戏已手动保存！";
+    });
+    connect(m_menuDialog, &MenuDialog::exitClicked, this, &QWidget::close);
+
+    // ==========================================
+    // 10. 接入任务弹窗
+    // ==========================================
+    connect(m_brewingPage, &BrewingPage::navTaskClicked, this, [this]() {
+        int currentTask = GameData::instance().save().currentTask;
+        m_taskDialog->updateTaskInfo(currentTask);
+
+        QPoint dialogPos = mapToGlobal(rect().center() - m_taskDialog->rect().center());
+        m_taskDialog->move(dialogPos);
+        m_taskDialog->exec();
+    });
+
+    connect(m_taskDialog, &TaskDialog::resumeClicked, m_taskDialog, &TaskDialog::accept);
+
+    // 11. 其他信号
     connect(m_brewingPage, &BrewingPage::requestBack, this, &MainWindow::showTitle);
     connect(m_brewingPage, &BrewingPage::potionBrewed, this, [](const QString& recipeId, bool success) {
         qDebug() << "收到魔药台信号 - 药水:" << recipeId << " 是否成功:" << success;
@@ -175,7 +201,6 @@ void MainWindow::continueGame() {
     }
 }
 
-// 保持你原来的居中逻辑
 void MainWindow::resizeEvent(QResizeEvent *event) {
     QMainWindow::resizeEvent(event);
     if (m_centralWidget) {

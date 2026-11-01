@@ -1,10 +1,10 @@
 QT       += core gui widgets network
 CONFIG   += c++17
+
 TARGET   = hogwarts-brewing
 TEMPLATE = app
 
 INCLUDEPATH += $$PWD/src
-
 msvc:QMAKE_CXXFLAGS += -utf-8
 
 SOURCES += main.cpp \
