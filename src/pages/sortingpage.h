@@ -37,7 +37,7 @@ private:
     int m_scoreR = 0;
     int m_scoreH = 0;
 
-    QLabel *m_titleLabel = nullptr; // 新增：顶部大标题
+    QLabel *m_titleLabel = nullptr; // 融合 A 的顶部标题
     QLabel *m_questionLabel = nullptr;
     QList<QPushButton*> m_optionBtns;
 
@@ -54,7 +54,6 @@ private:
     {
         QString text;
         QString options[4];
-
         int gScore[4];
         int sScore[4];
         int rScore[4];
@@ -64,4 +63,4 @@ private:
     QList<Question> m_questions;
 };
 
-#endif
+#endif // SORTINGPAGE_H

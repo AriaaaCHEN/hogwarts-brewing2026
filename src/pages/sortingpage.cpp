@@ -25,7 +25,7 @@ SortingPage::SortingPage(QWidget *parent)
     pagePalette.setColor(QPalette::Window, QColor("#F5EBD2"));
     setPalette(pagePalette);
 
-    // ================= 顶部大标题 =================
+    // ================= 顶部大标题（A的） =================
     m_titleLabel = new QLabel("分院仪式", this);
     QFont titleFont("Microsoft YaHei", 28, QFont::Bold);
     m_titleLabel->setFont(titleFont);
@@ -39,7 +39,6 @@ SortingPage::SortingPage(QWidget *parent)
     m_questionLabel = new QLabel("题目加载中...", m_quizWidget);
 
     QFont qFont("Microsoft YaHei", 22, QFont::Bold);
-
     m_questionLabel->setFont(qFont);
     m_questionLabel->setStyleSheet("color: #1B4D3E;");
     m_questionLabel->setAlignment(Qt::AlignCenter);
@@ -63,30 +62,14 @@ SortingPage::SortingPage(QWidget *parent)
     m_btnR = new QPushButton("拉文克劳", m_resultWidget);
     m_btnH = new QPushButton("赫奇帕奇", m_resultWidget);
 
-    QList<QPushButton*> houseBtns = {
-        m_btnG, m_btnS, m_btnR, m_btnH
-    };
-
-    QStringList houseIds = {
-        "gryffindor",
-        "slytherin",
-        "ravenclaw",
-        "hufflepuff"
-    };
-
-    QStringList colors = {
-        "#AE0001",
-        "#2A623D",
-        "#222F5B",
-        "#ECB939"
-    };
+    QList<QPushButton*> houseBtns = {m_btnG, m_btnS, m_btnR, m_btnH};
+    QStringList houseIds = {"gryffindor", "slytherin", "ravenclaw", "hufflepuff"};
+    QStringList colors = {"#AE0001", "#2A623D", "#222F5B", "#ECB939"};
 
     for (int i = 0; i < houseBtns.size(); ++i) {
         QPushButton *btn = houseBtns[i];
-
         btn->setFont(houseFont);
 
-        // 保留学院代表色，增加悬停和按下反馈
         btn->setStyleSheet(
             QString(
                 "QPushButton {"
@@ -104,28 +87,16 @@ SortingPage::SortingPage(QWidget *parent)
                 ).arg(colors[i])
             );
 
-        const QString houseId = houseIds[i];
+        // 融合 A 的：鼠标悬浮变成小手
+        btn->setCursor(Qt::PointingHandCursor);
 
-        connect(
-            btn,
-            &QPushButton::clicked,
-            this,
-            [this, houseId]() {
-                onHouseClicked(houseId);
-            }
-            );
+        const QString houseId = houseIds[i];
+        connect(btn, &QPushButton::clicked, this, [this, houseId]() { onHouseClicked(houseId); });
     }
 
-    // 初始隐藏结果区
     m_resultWidget->hide();
-
-    // 初始化题目
     initQuestions();
-
-    // 根据固定的 1280x720 页面尺寸设置控件位置
     updatePageGeometry();
-
-    // 显示第一题
     showQuestion(0);
 }
 
@@ -144,32 +115,24 @@ void SortingPage::updatePageGeometry()
     const int pageWidth = 1280;
     const int pageHeight = 720;
 
-    // 顶部标题
     m_titleLabel->setGeometry(540, 50, 200, 60);
 
-    // 答题区和结果区覆盖整个页面
     m_quizWidget->setGeometry(0, 0, pageWidth, pageHeight);
     m_resultWidget->setGeometry(0, 0, pageWidth, pageHeight);
 
-    // 题目文字居中
-    m_questionLabel->setGeometry((pageWidth - 800) / 2, 120, 800, 60);
+    m_questionLabel->setGeometry((pageWidth - 800) / 2, 140, 800, 60);
+    m_resultLabel->setGeometry((pageWidth - 800) / 2, 120, 800, 300);
 
-    // 结果文字区域居中
-    m_resultLabel->setGeometry((pageWidth - 800) / 2, 100, 800, 300);
-
-    // 四个学院按钮整体居中
     const int startX = (pageWidth - 760) / 2;
     const int houseY = pageHeight - 270;
 
     QList<QPushButton*> houseBtns = {m_btnG, m_btnS, m_btnR, m_btnH};
-
     for (int i = 0; i < houseBtns.size(); ++i) {
         houseBtns[i]->setGeometry(startX + i * 200, houseY, 160, 160);
     }
 
-    // 选项按钮（在 showQuestion 中创建）
     for (int i = 0; i < m_optionBtns.size(); ++i) {
-        m_optionBtns[i]->setGeometry((pageWidth - 600) / 2, 200 + i * 70, 600, 50);
+        m_optionBtns[i]->setGeometry((pageWidth - 600) / 2, 220 + i * 70, 600, 50);
     }
 }
 
@@ -181,7 +144,6 @@ void SortingPage::showQuestion(int idx)
     }
 
     m_current = idx;
-
     const Question &q = m_questions[idx];
     m_questionLabel->setText(q.text);
 
@@ -193,14 +155,12 @@ void SortingPage::showQuestion(int idx)
 
     for (int i = 0; i < 4; ++i) {
         QPushButton *btn = new QPushButton(q.options[i], m_quizWidget);
-        btn->setGeometry((1280 - 600) / 2, 200 + i * 70, 600, 50);
+        btn->setGeometry((1280 - 600) / 2, 220 + i * 70, 600, 50);
         btn->setStyleSheet(
             "QPushButton { font-size: 18px; background-color: white; color: #333; border: 1px solid #1B4D3E; border-radius: 5px; }"
             "QPushButton:hover { background-color: #E8F5E9; border: 2px solid #1B4D3E; }"
             "QPushButton:pressed { background-color: #C8E6C9; border: 2px solid #1B4D3E; }"
             );
-
-        // 鼠标悬浮变成小手
         btn->setCursor(Qt::PointingHandCursor);
 
         connect(btn, &QPushButton::clicked, this, [this, i]() { onOptionClicked(i); });
@@ -242,20 +202,17 @@ void SortingPage::showResult()
     const QString fallbackText = QStringLiteral("格兰芬多：%1%  |  斯莱特林：%2%  |  拉文克劳：%3%  |  赫奇帕奇：%4%\n\n（剧情加载失败，请检查游戏资源文件）")
                                      .arg(pG).arg(pS).arg(pR).arg(pH);
 
-    // 统一失败处理：显示兜底百分比
     auto handleFailure = [this, &fallbackText](const QString &reason) {
         qWarning() << "分院结果加载失败：" << reason;
         m_resultLabel->setText(fallbackText);
     };
 
-    // 找出分数最高的学院
     QString topHouseName = QStringLiteral("格兰芬多");
     int maxScore = m_scoreG;
     if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = QStringLiteral("斯莱特林"); }
     if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = QStringLiteral("拉文克劳"); }
     if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = QStringLiteral("赫奇帕奇"); }
 
-    // 读取 JSON 剧情
     const QString filePath = QStringLiteral(":/assets/data/story.json");
     QFile file(filePath);
 
@@ -298,7 +255,6 @@ void SortingPage::showResult()
         return;
     }
 
-    // 替换并展示
     resultTemplate.replace(QStringLiteral("[top_house]"), topHouseName);
     const QString resultText = QString(resultTemplate).arg(pG).arg(pS).arg(pR).arg(pH);
     m_resultLabel->setText(resultText);
@@ -306,7 +262,6 @@ void SortingPage::showResult()
 
 void SortingPage::onHouseClicked(const QString& house)
 {
-    // 只发信号，由 MainWindow 统一保存，删除了重复保存
     emit finished(house);
 }
 
