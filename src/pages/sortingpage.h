@@ -29,13 +29,13 @@ private:
 
     int m_current = 0;
     int m_scoreG = 0, m_scoreS = 0, m_scoreR = 0, m_scoreH = 0;
-    
+
     QLabel *m_questionLabel = nullptr;
     QVBoxLayout *m_optionsLayout = nullptr;
     QWidget *m_quizWidget = nullptr;
     QWidget *m_resultWidget = nullptr;
     QLabel *m_resultLabel = nullptr;
-    
+
     // 全新的题目数据结构，完全对齐 D 的 JSON 格式
     struct QuizOption {
         QString text;

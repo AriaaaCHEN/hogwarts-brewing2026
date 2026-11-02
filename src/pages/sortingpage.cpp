@@ -8,7 +8,7 @@
 
 SortingPage::SortingPage(QWidget *parent) : QWidget(parent) {
     this->setStyleSheet("background-color: #F5EBD2;");
-    
+
     QLabel *title = new QLabel("分院仪式", this);
     title->setGeometry(540, 50, 200, 60);
     QFont titleFont("Microsoft YaHei", 28, QFont::Bold);
@@ -18,7 +18,7 @@ SortingPage::SortingPage(QWidget *parent) : QWidget(parent) {
 
     m_quizWidget = new QWidget(this);
     m_quizWidget->setGeometry(0, 120, 1280, 600);
-    
+
     m_questionLabel = new QLabel("题目加载中...", m_quizWidget);
     m_questionLabel->setGeometry(100, 50, 1080, 80);
     QFont qFont("Microsoft YaHei", 22, QFont::Bold);
@@ -54,7 +54,13 @@ SortingPage::SortingPage(QWidget *parent) : QWidget(parent) {
         QPushButton *btn = new QPushButton(houseNames[i], m_resultWidget);
         btn->setGeometry(160 + i * 240, 300, 180, 180);
         btn->setFont(houseFont);
-        btn->setStyleSheet(QString("background-color: %1; color: white; border-radius: 90px;").arg(colors[i]));
+        btn->setStyleSheet(QString(
+                               "QPushButton { background-color: %1; color: white; "
+                               "border: 2px solid transparent; border-radius: 80px; }"
+                               "QPushButton:hover { border: 4px solid #D4AF37; }"
+                               "QPushButton:pressed { background-color: rgba(0, 0, 0, 0.2); "
+                               "border: 4px solid #F5EBD2; }"
+                               ).arg(colors[i]));
         QString hId = houseIds[i];
         connect(btn, &QPushButton::clicked, this, [this, hId]() { onHouseClicked(hId); });
     }
@@ -74,13 +80,13 @@ void SortingPage::loadQuizFromJson() {
 
     QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
     file.close();
-    
+
     QJsonArray quizArray = doc.object().value("sorting_quiz").toArray();
     for (const QJsonValue &qVal : quizArray) {
         QJsonObject qObj = qVal.toObject();
         QuizQuestion q;
         q.text = qObj.value("question").toString();
-        
+
         QJsonArray optArray = qObj.value("options").toArray();
         for (const QJsonValue &oVal : optArray) {
             QJsonObject oObj = oVal.toObject();
@@ -121,7 +127,14 @@ void SortingPage::showQuestion(int idx) {
     for (int i = 0; i < q.options.size(); ++i) {
         QPushButton *btn = new QPushButton(q.options[i].text, this);
         btn->setFixedSize(600, 60);
-        btn->setStyleSheet("font-size: 18px; background-color: white; color: #333; border: 2px solid #1B4D3E; border-radius: 8px;");
+        btn->setStyleSheet(
+            "QPushButton { font-size: 18px; background-color: white; color: #333; "
+            "border: 1px solid #1B4D3E; border-radius: 5px; }"
+            "QPushButton:hover { background-color: #E8F5E9; "
+            "border: 2px solid #1B4D3E; }"
+            "QPushButton:pressed { background-color: #A5D6A7; "
+            "border: 2px solid #1B4D3E; color: #000; }"
+            );
         btn->setCursor(Qt::PointingHandCursor);
         connect(btn, &QPushButton::clicked, this, [this, i]() { onOptionClicked(i); });
         m_optionsLayout->addWidget(btn, 0, Qt::AlignCenter);
@@ -145,7 +158,7 @@ void SortingPage::showResult() {
 
     int total = m_scoreG + m_scoreS + m_scoreR + m_scoreH;
     if (total == 0) total = 1;
-    
+
     int pG = (m_scoreG * 100) / total;
     int pS = (m_scoreS * 100) / total;
     int pR = (m_scoreR * 100) / total;
@@ -158,13 +171,13 @@ void SortingPage::showResult() {
     if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = "赫奇帕奇"; }
 
     QString resultText = QString(
-        "测试完成！\n\n"
-        "格兰芬多：%1%   斯莱特林：%2%\n"
-        "拉文克劳：%3%   赫奇帕奇：%4%\n\n"
-        "帽子说：你的心里 %5 占了最大一块，\n"
-        "但帽子最看重的，永远是你自己的选择。\n"
-        "请点选你心仪的学院："
-    ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName);
+                             "测试完成！\n\n"
+                             "格兰芬多：%1%   斯莱特林：%2%\n"
+                             "拉文克劳：%3%   赫奇帕奇：%4%\n\n"
+                             "帽子说：你的心里 %5 占了最大一块，\n"
+                             "但帽子最看重的，永远是你自己的选择。\n"
+                             "请点选你心仪的学院："
+                             ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName);
 
     m_resultLabel->setText(resultText);
 }
@@ -178,5 +191,5 @@ void SortingPage::resetQuiz() {
     m_scoreG = 0; m_scoreS = 0; m_scoreR = 0; m_scoreH = 0;
     m_quizWidget->show();
     m_resultWidget->hide();
-    showQuestion(0); 
+    showQuestion(0);
 }
