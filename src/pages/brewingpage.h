@@ -27,7 +27,7 @@ public:
 
 public slots:
     void startBrewing();
-    void pauseBrewing(); // 【关键】这个接口之前被 A 的旧代码弄丢了
+    void pauseBrewing();
 
 signals:
     void potionBrewed(const QString &recipeId, bool success);
@@ -72,6 +72,7 @@ private:
     QTimer *brewTimer = nullptr;
 
     int currentTaskId = 0;
+    int currentTaskStars = 3;
     QMap<QString, int> recipeProgress;
 
     QString slotMaterials[SLOT_COUNT];

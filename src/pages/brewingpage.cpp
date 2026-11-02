@@ -340,6 +340,8 @@ BrewingPage::BrewingPage(QWidget *parent)
 
 void BrewingPage::setupTask(int taskId)
 {
+    currentTaskStars = 3;
+
     if (brewTimer)
         brewTimer->stop();
 
@@ -356,8 +358,12 @@ void BrewingPage::setupTask(int taskId)
     const TaskDef task =
         GameData::instance().taskById(currentTaskId);
 
-    for (const auto &target : task.targets)
-        recipeProgress.insert(target.first, 0);
+    // 【断点续做】从存档读取进度
+    for (const auto &target : task.targets) {
+        QString recipeId = target.first;
+        int savedProgress = GameData::instance().save().bottleProgress.value(recipeId, 0);
+        recipeProgress.insert(recipeId, savedProgress);
+    }
 
     clearSlots();
 
@@ -802,6 +808,9 @@ void BrewingPage::onBrewTimerTimeout()
     QString recipeId;
     const bool success = checkRecipe(recipeId);
 
+    if (!success && currentTaskStars > 1)
+        currentTaskStars--;
+
     emit potionBrewed(recipeId, success);
 
     if (brewProgressBar) {
@@ -828,6 +837,10 @@ void BrewingPage::onBrewTimerTimeout()
             recipeProgress.value(recipeId, 0) < requiredCount) {
             recipeProgress[recipeId] =
                 recipeProgress.value(recipeId, 0) + 1;
+
+            // 【断点续做】同步写入存档
+            GameData::instance().save().bottleProgress[recipeId] = recipeProgress[recipeId];
+            GameData::instance().saveToDisk();
         }
 
         updateTaskProgressLabel();
@@ -839,12 +852,18 @@ void BrewingPage::onBrewTimerTimeout()
                     );
             }
 
+            // 【断点续做】任务完成，清空当前任务的进度缓存
+            for (const auto &target : task.targets) {
+                GameData::instance().save().bottleProgress[target.first] = 0;
+            }
+            GameData::instance().saveToDisk();
+
             // 完成任务时清空最后一锅。
             clearSlots();
 
             setOperationEnabled(false);
 
-            emit taskFinished(currentTaskId, 3);
+            emit taskFinished(currentTaskId, currentTaskStars);
             return;
         }
 
