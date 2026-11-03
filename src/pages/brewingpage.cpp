@@ -35,6 +35,16 @@ BrewingPage::BrewingPage(QWidget *parent)
         "color: #4A2E15; border: none; }"
         );
 
+    // 当前任务星级显示
+    starLabel = new QLabel(this);
+    starLabel->setGeometry(1040, 15, 140, 45);
+    starLabel->setAlignment(Qt::AlignCenter);
+    starLabel->setFont(QFont("Microsoft YaHei", 22, QFont::Bold));
+    starLabel->setStyleSheet(
+        "QLabel { background-color: transparent; "
+        "color: #C58B18; border: none; }"
+        );
+
     // 右上角导航
     const QString navNames[3] = {"菜单", "任务", "对话"};
 
@@ -333,6 +343,12 @@ BrewingPage::BrewingPage(QWidget *parent)
     connect(brewTimer, &QTimer::timeout,
             this, &BrewingPage::onBrewTimerTimeout);
 
+    // 任务提示恢复定时器，避免旧的延迟回调覆盖当前状态文本。
+    statusResetTimer = new QTimer(this);
+    statusResetTimer->setSingleShot(true);
+    connect(statusResetTimer, &QTimer::timeout,
+            this, &BrewingPage::updateTaskProgressLabel);
+
     setupTask(0);
 }
 
@@ -340,6 +356,9 @@ BrewingPage::BrewingPage(QWidget *parent)
 
 void BrewingPage::setupTask(int taskId)
 {
+    if (statusResetTimer)
+        statusResetTimer->stop();
+
     currentTaskStars = 3;
 
     if (brewTimer)
@@ -375,6 +394,32 @@ void BrewingPage::setupTask(int taskId)
 
     setOperationEnabled(true);
     updateTaskProgressLabel();
+    updateStarDisplay();
+
+    // 【断点续做】恢复进度后立即检查任务是否已经完成。
+    if (isTaskComplete()) {
+        if (topInfoLabel) {
+            topInfoLabel->setText(
+                QString("%1：所有药水目标均已完成！").arg(task.name)
+                );
+        }
+
+        // 任务已完成，清空该任务对应的存档进度。
+        for (const auto &target : task.targets) {
+            GameData::instance().save().bottleProgress[target.first] = 0;
+        }
+        GameData::instance().saveToDisk();
+
+        clearSlots();
+        setOperationEnabled(false);
+
+        // 延迟发射信号，避免 setupTask 调用期间切换页面。
+        QTimer::singleShot(0, this, [this]() {
+            emit taskFinished(currentTaskId, currentTaskStars);
+        });
+        return;
+    }
+
     updateSlotHighlight();
 }
 
@@ -443,23 +488,14 @@ void BrewingPage::onSlotClicked()
 
 void BrewingPage::onMaterialClicked(const QString &materialId)
 {
+    if (statusResetTimer)
+        statusResetTimer->stop();
+
     if (isBrewing)
         return;
 
     if (materialId.isEmpty())
         return;
-
-    // 检查当前材料是否已经组成完整配方。
-    // 放在槽位选择之前，避免所有槽位已满时漏掉“材料已齐”的提示。
-    QString brewReadyId;
-    if (checkRecipe(brewReadyId)) {
-        if (topInfoLabel) {
-            topInfoLabel->setText(
-                "当前配方材料已齐，请点击开始熬制"
-                );
-        }
-        return;
-    }
 
     // 未手动选择槽位时，自动使用第一个空槽位。
     int index = selectedSlotIndex;
@@ -475,35 +511,10 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
         return;
     }
 
-    // 已占用槽位不允许直接覆盖，必须先右键清空。
-    if (!slotMaterials[index].isEmpty()) {
-        const Recipe candidate = findPartialRecipe();
-
-        for (const StirStep &step : candidate.stirSteps) {
-            if (step.afterSlot == index &&
-                stirCounts[index] < step.times) {
-                if (topInfoLabel) {
-                    topInfoLabel->setText(
-                        "请先完成当前槽位的搅拌步骤！"
-                        );
-                }
-                return;
-            }
-        }
-
-        if (topInfoLabel) {
-            topInfoLabel->setText(
-                "当前槽位已有材料，请右键槽位选择‘清空该槽位’后再放入新材料。"
-                );
-        }
+    // 检查目标槽位及材料是否满足放置条件。
+    // 此处不再进行配方匹配或搅拌步骤校验。
+    if (!canPlaceNextIngredient(index, materialId))
         return;
-    }
-
-    // 检查能否向下一个槽位放入材料。
-    if (!canPlaceNextIngredient(index)) {
-        // 保留原有拦截逻辑和提示。
-        return;
-    }
 
     // 放入材料。
     slotMaterials[index] = materialId;
@@ -529,56 +540,50 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
     }
 }
 
-bool BrewingPage::canPlaceNextIngredient(int slotIndex)
+// 检查材料是否已经放入其他槽位。
+bool BrewingPage::isMaterialAlreadyPlaced(
+    const QString &materialId,
+    int excludeSlotIndex
+    ) const
 {
+    if (materialId.isEmpty())
+        return false;
+
+    for (int i = 0; i < SLOT_COUNT; ++i) {
+        if (i == excludeSlotIndex)
+            continue;
+
+        if (slotMaterials[i] == materialId)
+            return true;
+    }
+
+    return false;
+}
+
+bool BrewingPage::canPlaceNextIngredient(int slotIndex, const QString &materialId)
+{
+    // 防线 1：槽位索引必须有效。
     if (slotIndex < 0 || slotIndex >= SLOT_COUNT)
         return false;
 
-    if (slotIndex != firstEmptySlot()) {
-        if (topInfoLabel)
-            topInfoLabel->setText(
-                "请按槽位顺序放入原料，不能跳过前面的槽位！"
-                );
-        return false;
-    }
-
+    // 防线 2：目标槽位必须为空，不能覆盖已有材料。
     if (!slotMaterials[slotIndex].isEmpty()) {
-        if (topInfoLabel)
+        if (topInfoLabel) {
             topInfoLabel->setText(
                 "当前槽位已有材料，请右键清空后再操作。"
                 );
+        }
         return false;
     }
 
-    const Recipe candidate = findPartialRecipe();
-
-    if (candidate.id.isEmpty()) {
-        if (topInfoLabel)
+    // 防线 3：同一种材料不能重复放入不同槽位。
+    if (isMaterialAlreadyPlaced(materialId, slotIndex)) {
+        if (topInfoLabel) {
             topInfoLabel->setText(
-                "当前材料组合无法匹配任务配方，请清空错误槽位后重试。"
+                "该材料已放入其他槽位，不能重复放置"
                 );
+        }
         return false;
-    }
-
-    // 无论槽位是否被手动选中，所有前序槽位都必须完成规定的搅拌。
-    for (int i = 0; i < slotIndex; ++i) {
-        if (slotMaterials[i].isEmpty()) {
-            if (topInfoLabel)
-                topInfoLabel->setText(
-                    "请按槽位顺序放入原料，不能跳过前面的槽位！"
-                    );
-            return false;
-        }
-
-        for (const StirStep &step : candidate.stirSteps) {
-            if (step.afterSlot == i && stirCounts[i] < step.times) {
-                if (topInfoLabel)
-                    topInfoLabel->setText(
-                        "请先完成前序槽位的搅拌，才能继续！"
-                        );
-                return false;
-            }
-        }
     }
 
     return true;
@@ -639,62 +644,74 @@ void BrewingPage::onStirClicked()
     if (isBrewing)
         return;
 
-    const int lastSlot = lastOccupiedSlot();
-
-    if (lastSlot < 0) {
-        if (topInfoLabel)
-            topInfoLabel->setText("请先放入原料，再进行搅拌");
-        return;
-    }
-
+    // 搅拌阶段才开始判断当前材料组合能否对应任务配方。
     const Recipe candidate = findPartialRecipe();
 
     if (candidate.id.isEmpty()) {
-        if (topInfoLabel)
-            topInfoLabel->setText("当前材料组合无法匹配任务配方");
+        if (topInfoLabel) {
+            topInfoLabel->setText(
+                "当前材料组合无法匹配配方，请检查槽位。"
+                );
+        }
         return;
     }
 
-    const StirStep *requiredStep = nullptr;
+    int targetSlot = -1;
+    int requiredTimes = 0;
 
-    for (const StirStep &step : candidate.stirSteps) {
-        if (step.afterSlot == lastSlot) {
-            requiredStep = &step;
+    // 优先处理玩家当前选中的槽位。
+    if (selectedSlotIndex >= 0 &&
+        selectedSlotIndex < SLOT_COUNT &&
+        !slotMaterials[selectedSlotIndex].isEmpty()) {
+        for (const StirStep &step : candidate.stirSteps) {
+            if (step.afterSlot == selectedSlotIndex &&
+                step.times > 0 &&
+                stirCounts[selectedSlotIndex] < step.times) {
+                targetSlot = selectedSlotIndex;
+                requiredTimes = step.times;
+                break;
+            }
+        }
+    }
+
+    // 未选中可搅拌槽位时，按配方步骤顺序寻找第一个未完成的步骤。
+    if (targetSlot < 0) {
+        for (const StirStep &step : candidate.stirSteps) {
+            const int slot = step.afterSlot;
+
+            if (slot < 0 || slot >= SLOT_COUNT)
+                continue;
+
+            if (slotMaterials[slot].isEmpty())
+                continue;
+
+            if (step.times <= 0 || stirCounts[slot] >= step.times)
+                continue;
+
+            targetSlot = slot;
+            requiredTimes = step.times;
             break;
         }
     }
 
-    if (!requiredStep) {
-        if (topInfoLabel)
-            topInfoLabel->setText("当前步骤不需要搅拌");
+    if (targetSlot < 0) {
+        if (topInfoLabel) {
+            topInfoLabel->setText(
+                "当前配方无需搅拌或搅拌已完成"
+                );
+        }
         return;
     }
 
-    if (requiredStep->times <= 0) {
-        if (topInfoLabel)
-            topInfoLabel->setText("当前搅拌步骤已完成");
-        return;
-    }
+    ++stirCounts[targetSlot];
 
-    if (stirCounts[lastSlot] < requiredStep->times)
-        ++stirCounts[lastSlot];
-
-    if (stirCounts[lastSlot] >= requiredStep->times) {
-        if (topInfoLabel) {
-            topInfoLabel->setText(
-                QString("槽位 %1 的搅拌已完成，可以继续下一步")
-                    .arg(lastSlot + 1)
-                );
-        }
-    } else {
-        if (topInfoLabel) {
-            topInfoLabel->setText(
-                QString("槽位 %1：已搅拌 %2/%3 次")
-                    .arg(lastSlot + 1)
-                    .arg(stirCounts[lastSlot])
-                    .arg(requiredStep->times)
-                );
-        }
+    if (topInfoLabel) {
+        topInfoLabel->setText(
+            QString("槽位 %1：已搅拌 %2/%3 次")
+                .arg(targetSlot + 1)
+                .arg(stirCounts[targetSlot])
+                .arg(requiredTimes)
+            );
     }
 }
 
@@ -702,6 +719,9 @@ void BrewingPage::onStirClicked()
 
 void BrewingPage::startBrewing()
 {
+    if (statusResetTimer)
+        statusResetTimer->stop();
+
     if (isBrewing)
         return;
 
@@ -808,8 +828,10 @@ void BrewingPage::onBrewTimerTimeout()
     QString recipeId;
     const bool success = checkRecipe(recipeId);
 
-    if (!success && currentTaskStars > 1)
+    if (!success && currentTaskStars > 1) {
         currentTaskStars--;
+        updateStarDisplay();
+    }
 
     emit potionBrewed(recipeId, success);
 
@@ -876,11 +898,9 @@ void BrewingPage::onBrewTimerTimeout()
                 );
         }
 
-        // 2 秒后恢复任务进度提示，避免成功提示一直停留。
-        QTimer::singleShot(2000, this, [this]() {
-            if (!isBrewing)
-                updateTaskProgressLabel();
-        });
+        // 2 秒后恢复任务进度提示。
+        if (statusResetTimer)
+            statusResetTimer->start(2000);
     } else {
         if (topInfoLabel) {
             topInfoLabel->setText(
@@ -888,11 +908,9 @@ void BrewingPage::onBrewTimerTimeout()
                 );
         }
 
-        // 2 秒后恢复任务进度提示，避免失败提示一直停留。
-        QTimer::singleShot(2000, this, [this]() {
-            if (!isBrewing)
-                updateTaskProgressLabel();
-        });
+        // 2 秒后恢复任务进度提示。
+        if (statusResetTimer)
+            statusResetTimer->start(2000);
     }
 
     clearSlots();
@@ -1354,6 +1372,9 @@ void BrewingPage::clearSlots()
 
 void BrewingPage::onResetClicked()
 {
+    if (statusResetTimer)
+        statusResetTimer->stop();
+
     // 酿造过程中不允许通过重置按钮打断状态。
     if (isBrewing) {
         return;
@@ -1406,16 +1427,6 @@ int BrewingPage::firstEmptySlot() const
     return SLOT_COUNT;
 }
 
-int BrewingPage::lastOccupiedSlot() const
-{
-    for (int i = SLOT_COUNT - 1; i >= 0; --i) {
-        if (!slotMaterials[i].isEmpty())
-            return i;
-    }
-
-    return -1;
-}
-
 // ==================== 13. 任务进度 ====================
 
 bool BrewingPage::isRecipeTargetComplete(
@@ -1447,6 +1458,20 @@ bool BrewingPage::isTaskComplete() const
     }
 
     return true;
+}
+
+void BrewingPage::updateStarDisplay()
+{
+    if (!starLabel)
+        return;
+
+    const int stars = qBound(0, currentTaskStars, 3);
+    starLabel->setText(QString(stars, QChar(0x2605)));
+
+    starLabel->setStyleSheet(
+        "QLabel { background-color: transparent; "
+        "color: #C58B18; border: none; }"
+        );
 }
 
 void BrewingPage::updateTaskProgressLabel()

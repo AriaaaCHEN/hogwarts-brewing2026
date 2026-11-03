@@ -54,6 +54,7 @@ private:
     static constexpr int SLOT_COUNT = 4;
 
     QLabel *topInfoLabel = nullptr;
+    QLabel *starLabel = nullptr;
     QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
 
     QList<QPushButton *> materialBtns;
@@ -70,6 +71,7 @@ private:
     QPushButton *resetBtn = nullptr;
     QProgressBar *brewProgressBar = nullptr;
     QTimer *brewTimer = nullptr;
+    QTimer *statusResetTimer = nullptr;
 
     int currentTaskId = 0;
     int currentTaskStars = 3;
@@ -90,14 +92,21 @@ private:
     void updateSlotDisplay(int slotIndex);
     void updateDoseColor(int slotIndex);
     void updateTaskProgressLabel();
+    void updateStarDisplay();
     void setOperationEnabled(bool enabled);
     void clearSlots();
     void clearSlotsAfter(int slotIndex);
     void resetStirProgressFrom(int slotIndex);
 
     int firstEmptySlot() const;
-    int lastOccupiedSlot() const;
-    bool canPlaceNextIngredient(int slotIndex);
+
+    // 检查材料是否已经放入其他槽位
+    bool isMaterialAlreadyPlaced(
+        const QString &materialId,
+        int excludeSlotIndex = -1
+        ) const;
+
+    bool canPlaceNextIngredient(int slotIndex, const QString &materialId);
 
     Recipe findPartialRecipe() const;
     QString identifyRecipeId() const;

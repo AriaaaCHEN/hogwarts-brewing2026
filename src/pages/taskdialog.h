@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QLabel>
 #include <QPushButton>
+#include <QString>
 
 #include "../gamedata.h"
 
@@ -19,6 +20,10 @@ public:
 
 signals:
     void resumeClicked();
+
+private:
+    // 将材料 ID 转换为界面显示的中文名称
+    QString materialDisplayName(const QString &materialId) const;
 
 private:
     QLabel *m_titleLabel;
