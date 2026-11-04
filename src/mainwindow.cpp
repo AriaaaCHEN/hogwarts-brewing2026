@@ -66,6 +66,9 @@ MainWindow::MainWindow(QWidget *parent)
     // 3. 对接标题页
     // ==========================================
     connect(m_titlePage, &TitlePage::startClicked, this, [this]() {
+        // 👇 新增：开始新游戏，彻底重置旧存档
+        GameData::instance().resetSave();
+        
         hideAllPages();
         m_sortingHatPage->show();
     });
@@ -99,21 +102,11 @@ MainWindow::MainWindow(QWidget *parent)
     // 6. 【核心融合】对接魔药台任务完成逻辑 (A的星级与任务赋值)
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        // 【A的星级兜底逻辑】
-        // 因为 B 还没在页面里算失败次数，我们先按任务难度固定发星。
-        // 等 B 以后传真实的 stars 进来，这里直接 GameData::instance().save().stars += stars; 就行。
-        int finalStars = 3; 
-        if (stars > 0) {
-            finalStars = stars; // 如果 B 传了值，就用 B 的
-        } else {
-            // 如果没传，我们按任务给星：教程3星，任务一3星，任务二3星（先默认满分）
-            finalStars = 3;
-        }
-        
-        GameData::instance().save().stars += finalStars;
-        qDebug() << "任务" << taskId << "完成，获得星级:" << finalStars << " 当前总星级:" << GameData::instance().save().stars;
+        // 任务单要求：直接累加，0星也保留
+        GameData::instance().save().stars += stars;
+        qDebug() << "任务" << taskId << "完成，获得星级:" << stars << " 当前总星级:" << GameData::instance().save().stars;
 
-        // 剧情跳转与解锁逻辑（保持不变）
+        // 剧情跳转与解锁逻辑
         if (taskId == 0) {
             showStory("hagrid_end_tutorial");
             GameData::instance().save().currentTask = 1;

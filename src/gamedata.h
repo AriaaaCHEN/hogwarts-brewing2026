@@ -4,7 +4,7 @@
 #include <QString>
 #include <QList>
 #include <QPair>
-#include <QMap> // 👈 这里包含了 QMap
+#include <QMap>
 
 struct IngredientRule {
     QString id;
@@ -33,20 +33,17 @@ struct TaskDef {
     QList<QPair<QString, int>> targets;
 };
 
-// 星级评分规则（供 B 的 BrewingPage 和你的 MainWindow 使用）
-struct StarRule {
-    int maxStars = 3;
-    int failPenalty = 1; // 失败一次扣几星
-};
-
 struct SaveData {
     QString house;
     int currentTask = 0;
     QList<QString> unlockedChars;
     int stars = 0;
     
-    // 👇 就是这行！用于记录单瓶进度
+    // 记录单瓶进度
     QMap<QString, int> bottleProgress; 
+    
+    // 👇 新增：B要求的当前任务星级（初始为3）
+    int currentTaskStars = 3; 
 };
 
 class GameData {
@@ -60,8 +57,10 @@ public:
 
     void loadAll();
     bool loadFromDisk();
-    void saveToDisk();
+    bool saveToDisk(); // 改为 bool
     bool hasSave();
+    
+    void resetSave(); // 👇 新增：彻底重置存档方法
 
 private:
     GameData() = default;
