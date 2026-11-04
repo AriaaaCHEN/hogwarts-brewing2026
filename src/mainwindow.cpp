@@ -122,7 +122,7 @@ MainWindow::MainWindow(QWidget *parent)
         } else if (taskId == 2) {
             showStory("house_friend_unlock");
             GameData::instance().save().currentTask = 3;
-            QString friendId = GameData::instance().save().house + "_friend";
+            QString friendId = "house_friend"; // 统一角色 ID
             if (!GameData::instance().save().unlockedChars.contains(friendId)) {
                 GameData::instance().save().unlockedChars.append(friendId);
             }
@@ -158,8 +158,11 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
-        Q_UNUSED(charId);
         m_chatListPage->hide();
+        
+        // 👇 第三步：把玩家选的角色 ID（charId）传给聊天窗口
+        m_chatDialog->setCharacter(charId); 
+        
         QPoint dialogPos = m_brewingPage->geometry().center() - m_chatDialog->rect().center();
         m_chatDialog->move(dialogPos);
         m_chatDialog->open();
@@ -176,8 +179,14 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(m_chatDialog, &ChatDialog::sendMessage, this, [this](const QString& text) {
         m_chatDialog->appendMessage("我", text);
-        QTimer::singleShot(1000, this, [this]() {
-            m_chatDialog->appendMessage("赫敏", "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！");
+        
+        // 👇 第四步：记录发消息这一刻的当前角色，防止切人后串台
+        QString currentChatId = m_chatDialog->getCurrentCharId(); 
+        
+        QTimer::singleShot(1000, this, [this, currentChatId]() {
+            if (m_chatDialog->getCurrentCharId() == currentChatId) {
+                m_chatDialog->appendMessage("赫敏", "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！");
+            }
         });
     });
 
