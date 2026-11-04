@@ -1,11 +1,20 @@
-QT       += core gui widgets
+QT       += core gui widgets network
 CONFIG   += c++17
+
 TARGET   = hogwarts-brewing
 TEMPLATE = app
+
+INCLUDEPATH += $$PWD/src
+msvc:QMAKE_CXXFLAGS += -utf-8
 
 SOURCES += main.cpp \
     src/mainwindow.cpp \
     src/gamedata.cpp \
+    src/pages/chatdialog.cpp \
+    src/pages/chatlistpage.cpp \
+    src/pages/menudialog.cpp \
+    src/pages/sortinghatpage.cpp \
+    src/pages/taskdialog.cpp \
     src/pages/titlepage.cpp \
     src/pages/introdialog.cpp \
     src/pages/sortingpage.cpp \
@@ -16,6 +25,11 @@ SOURCES += main.cpp \
 HEADERS += \
     src/mainwindow.h \
     src/gamedata.h \
+    src/pages/chatdialog.h \
+    src/pages/chatlistpage.h \
+    src/pages/menudialog.h \
+    src/pages/sortinghatpage.h \
+    src/pages/taskdialog.h \
     src/pages/titlepage.h \
     src/pages/introdialog.h \
     src/pages/sortingpage.h \

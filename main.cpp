@@ -1,15 +1,21 @@
+
+#include "mainwindow.h"
 #include <QApplication>
-#include "src/mainwindow.h"
-#include "src/gamedata.h"
+#include "gamedata.h"
 
 int main(int argc, char *argv[])
 {
-    QApplication app(argc, argv);
-    
-    // 启动时先读一遍数据
-    GameData::instance().loadAll(); 
+    QApplication a(argc, argv);
 
+    // 关闭某个独立窗口时，不自动退出整个程序
+    a.setQuitOnLastWindowClosed(false);
+
+    // 加载游戏数据
+    GameData::instance().loadAll();
+
+    // 创建调度主窗口
+    // MainWindow 构造函数中会自动显示标题页
     MainWindow w;
-    w.show();
-    return app.exec();
+
+    return a.exec();
 }

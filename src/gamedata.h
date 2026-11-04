@@ -1,26 +1,49 @@
 #ifndef GAMEDATA_H
 #define GAMEDATA_H
+
 #include <QString>
 #include <QList>
 #include <QPair>
+#include <QMap>
 
-// 药水配方结构体
+struct IngredientRule {
+    QString id;
+    int slotIndex;
+    int minDose = 1;
+    int maxDose = 1;
+};
+
+struct StirStep {
+    int afterSlot = -1;
+    int times = 1;
+};
+
 struct Recipe {
     QString id;
     QString name;
-    QList<QPair<QString,int>> ingredients; // 原料id -> 目标剂量
-    int minDose = 1;
-    int maxDose = 10;
-    bool orderRequired = false; // 任务二才用
-    int brewSeconds = 5;        // 熬制倒计时秒数
+    QString color;
+    int brewSeconds = 5;
+    QList<IngredientRule> ingredients;
+    QList<StirStep> stirSteps;
 };
 
-// 玩家存档结构体
+struct TaskDef {
+    int taskId = 0;
+    QString name;
+    QList<QPair<QString, int>> targets;
+};
+
 struct SaveData {
-    QString house;                 // gryffindor / slytherin / hufflepuff / ravenclaw
-    int currentTask = 0;           // 0=教程 1=任务一 2=任务二 3=结局
-    QList<QString> unlockedChars;  // 已解锁角色 id
+    QString house;
+    int currentTask = 0;
+    QList<QString> unlockedChars;
     int stars = 0;
+    
+    // 记录单瓶进度
+    QMap<QString, int> bottleProgress; 
+    
+    // 👇 新增：B要求的当前任务星级（初始为3）
+    int currentTaskStars = 3; 
 };
 
 class GameData {
@@ -29,14 +52,21 @@ public:
     SaveData& save();
     QList<Recipe> recipes();
     Recipe recipeById(const QString& id);
+    QList<TaskDef> tasks();
+    TaskDef taskById(int taskId);
+
+    void loadAll();
+    bool loadFromDisk();
+    bool saveToDisk(); // 改为 bool
+    bool hasSave();
     
-    void loadAll();                // 启动时读 assets/data/*.json
-    void saveToDisk();             // 把存档写入 save.json
-    bool hasSave();                // 检查有没有存档
+    void resetSave(); // 👇 新增：彻底重置存档方法
 
 private:
     GameData() = default;
     SaveData m_save;
     QList<Recipe> m_recipes;
+    QList<TaskDef> m_tasks;
 };
-#endif
+
+#endif // GAMEDATA_H

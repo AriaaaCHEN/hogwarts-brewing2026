@@ -1,17 +1,26 @@
+
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
+
 #include <QMainWindow>
 #include <QString>
 
-class QStackedWidget;
 class TitlePage;
 class SortingPage;
+class SortingHatPage;
 class StoryPage;
 class BrewingPage;
 class DialogPage;
 
-class MainWindow : public QMainWindow {
+class ChatListPage;
+class ChatDialog;
+class MenuDialog;
+class TaskDialog;
+
+class MainWindow : public QMainWindow
+{
     Q_OBJECT
+
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
@@ -19,15 +28,27 @@ public:
     void showTitle();
     void showSorting();
     void showStory(const QString& nodeId);
-    void showBrewing(int taskId); 
+    void showBrewing(int taskId);
     void showDialog(const QString& charId);
+    void continueGame();
 
 private:
-    QStackedWidget *m_stack = nullptr;
-    TitlePage   *m_titlePage   = nullptr;
-    SortingPage *m_sortingPage = nullptr;
-    StoryPage   *m_storyPage   = nullptr;
-    BrewingPage *m_brewingPage = nullptr;
-    DialogPage  *m_dialogPage  = nullptr;
+    // 隐藏所有游戏页面
+    void hideAllPages();
+
+    // 六个独立游戏页面
+    TitlePage *m_titlePage;
+    SortingPage *m_sortingPage;
+    SortingHatPage *m_sortingHatPage;
+    StoryPage *m_storyPage;
+    BrewingPage *m_brewingPage;
+    DialogPage *m_dialogPage;
+
+    // 弹窗
+    ChatListPage *m_chatListPage;
+    ChatDialog *m_chatDialog;
+    MenuDialog *m_menuDialog;
+    TaskDialog *m_taskDialog;
 };
+
 #endif

@@ -4,4 +4,10 @@
         <file>assets/data/story.json</file>
         <file>assets/data/characters.json</file>
     </qresource>
+
+    <qresource prefix="/images">
+        <file>assets/images/reference/ref_title_v1.png</file>
+        <file>assets/images/reference/ref_chat_list_v1.png</file>
+        <file>assets/images/reference/ref_chat_hermione_v1.png</file>
+    </qresource>
 </RCC>
