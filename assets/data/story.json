@@ -5,10 +5,8 @@
       "options": [
         {"text": "读心术", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
         {"text": "隐形术", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "超越常人的力量", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
         {"text": "与动物交流的能力", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "改变过去的能力", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "随意改变外貌的能力", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "改变过去的能力", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0}
       ]
     },
     {
