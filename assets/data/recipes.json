@@ -10,7 +10,7 @@
       "maxDose": 10,
       "orderRequired": false,
       "brewSeconds": 5,
-      "stir": 3
+      "stir": 0
     },
     {
       "id": "cure_for_boils",
@@ -23,7 +23,7 @@
       "maxDose": 10,
       "orderRequired": false,
       "brewSeconds": 10,
-      "stir": 4
+      "stir": 1
     },
     {
       "id": "forgetting_potion",
@@ -36,7 +36,7 @@
       "maxDose": 10,
       "orderRequired": false,
       "brewSeconds": 15,
-      "stir": 5
+      "stir": 2
     },
     {
       "id": "shrinking_solution",
@@ -49,7 +49,7 @@
       "maxDose": 10,
       "orderRequired": true,
       "brewSeconds": 20,
-      "stir": 7
+      "stir": 1
     }
   ]
 }
