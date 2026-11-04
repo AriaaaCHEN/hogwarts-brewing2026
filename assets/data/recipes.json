@@ -3,53 +3,72 @@
     {
       "id": "calming_draught",
       "name": "舒缓宁神药剂",
+      "color": "blue",
+      "brewSeconds": 5,
       "ingredients": [
-        {"id": "firefly_powder", "dose": 3, "min": 3, "max": 3}
+        {"id": "firefly_powder", "slotIndex": 0, "minDose": 3, "maxDose": 3}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": false,
-      "brewSeconds": 5,
-      "stir": 0
+      "stir": 0,
+      "stirSteps": []
     },
     {
       "id": "cure_for_boils",
       "name": "治疗疖子魔药",
+      "color": "green",
+      "brewSeconds": 10,
       "ingredients": [
-        {"id": "snake_fang", "dose": 3, "min": 3, "max": 3},
-        {"id": "porcupine_quill", "dose": 2, "min": 2, "max": 2}
+        {"id": "snake_fang", "slotIndex": 0, "minDose": 3, "maxDose": 3},
+        {"id": "porcupine_quill", "slotIndex": 1, "minDose": 2, "maxDose": 2}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": false,
-      "brewSeconds": 10,
-      "stir": 1
+      "stir": 1,
+      "stirSteps": [
+        {"afterSlot": 0, "times": 1}
+      ]
     },
     {
-      "id": "forgetting_potion",
+      "id": "forgetfulness_potion",
       "name": "遗忘魔药",
+      "color": "purple",
+      "brewSeconds": 15,
       "ingredients": [
-        {"id": "nettle", "dose": 3, "min": 2, "max": 4},
-        {"id": "worm", "dose": 1, "min": 1, "max": 1}
+        {"id": "nettle", "slotIndex": 0, "minDose": 2, "maxDose": 4},
+        {"id": "worm", "slotIndex": 1, "minDose": 1, "maxDose": 1}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": false,
-      "brewSeconds": 15,
-      "stir": 2
+      "stir": 2,
+      "stirSteps": [
+        {"afterSlot": 1, "times": 2}
+      ]
     },
     {
       "id": "shrinking_solution",
       "name": "伸缩魔药",
+      "color": "orange",
+      "brewSeconds": 20,
       "ingredients": [
-        {"id": "asphodel_root", "dose": 2, "min": 2, "max": 2},
-        {"id": "wormwood", "dose": 2, "min": 1, "max": 2}
+        {"id": "daffodil_root", "slotIndex": 0, "minDose": 2, "maxDose": 2},
+        {"id": "wormwood", "slotIndex": 1, "minDose": 1, "maxDose": 2}
       ],
       "minDose": 1,
       "maxDose": 10,
       "orderRequired": true,
-      "brewSeconds": 20,
-      "stir": 1
+      "stir": 1,
+      "stirSteps": [
+        {"afterSlot": 0, "times": 1}
+      ]
     }
+  ],
+  "tasks": [
+    {"taskId": 0, "name": "新手教程", "targets": [{"recipe": "calming_draught", "count": 1}]},
+    {"taskId": 1, "name": "基础魔药练习", "targets": [{"recipe": "calming_draught", "count": 2}, {"recipe": "cure_for_boils", "count": 2}]},
+    {"taskId": 2, "name": "进阶魔药练习", "targets": [{"recipe": "forgetfulness_potion", "count": 3}, {"recipe": "shrinking_solution", "count": 2}]}
   ]
 }
