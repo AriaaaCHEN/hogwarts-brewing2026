@@ -95,7 +95,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_sortingPage, &SortingPage::finished, this, [this](const QString& house) {
         GameData::instance().save().house = house;
         GameData::instance().saveToDisk();
-        showBrewing(0);
+        // 不要直接进操作台，先播放海格的新手教程开场剧情！
+        showStory("hagrid_intro_1");
     });
 
     // ==========================================
@@ -137,7 +138,11 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
     connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
         int task = GameData::instance().save().currentTask;
-        if (task == 1) {
+        // 处理新手教程的特殊情况
+        // 因为刚分院完，currentTask 还是 0
+        if (task == 0) {
+            showBrewing(0); // 看完海格的 intro_1，进入操作台做第一瓶
+        } else if (task == 1) {
             showBrewing(1);
         } else if (task == 2) {
             showBrewing(2);
