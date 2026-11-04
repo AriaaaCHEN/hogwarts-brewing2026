@@ -4,6 +4,7 @@
 
 #include <QMainWindow>
 #include <QString>
+#include <QCloseEvent>
 
 class TitlePage;
 class SortingPage;
@@ -49,6 +50,9 @@ private:
     ChatDialog *m_chatDialog;
     MenuDialog *m_menuDialog;
     TaskDialog *m_taskDialog;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 };
 
 #endif

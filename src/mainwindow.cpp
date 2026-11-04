@@ -4,6 +4,7 @@
 #include <QPushButton>
 #include <QDebug>
 #include <QTimer>
+#include <QMessageBox>
 
 #include "gamedata.h"
 
@@ -34,6 +35,14 @@ MainWindow::MainWindow(QWidget *parent)
     m_storyPage = new StoryPage(nullptr);
     m_brewingPage = new BrewingPage(nullptr);
     m_dialogPage = new DialogPage(nullptr);
+
+    // 给所有独立页面安装拦截器，用来统一处理关闭逻辑
+    m_titlePage->installEventFilter(this);
+    m_sortingPage->installEventFilter(this);
+    m_sortingHatPage->installEventFilter(this);
+    m_storyPage->installEventFilter(this);
+    m_brewingPage->installEventFilter(this);
+    m_dialogPage->installEventFilter(this);
 
     // 设置独立窗口标题和大小
     m_titlePage->setWindowTitle("霍格沃茨：魔药试炼");
@@ -166,6 +175,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
+        Q_UNUSED(charId);
         m_chatListPage->hide();
         
         // TODO: 等 B 补充 setCharacter 接口后再放开
@@ -315,4 +325,30 @@ void MainWindow::continueGame()
     } else {
         showSorting();
     }
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::Close) {
+        QWidget *page = qobject_cast<QWidget*>(watched);
+        
+        if (page) {
+            // 👇 直接阻断关闭！窗口就不会消失，也不会最小化
+            event->ignore(); 
+
+            // 直接弹窗确认（用 this 作为父窗口，确保它居中显示在游戏上面）
+            int ret = QMessageBox::question(this, "退出确认", 
+                "确定要退出游戏吗？\n未保存的进度将会丢失。", 
+                QMessageBox::Yes | QMessageBox::No);
+            
+            if (ret == QMessageBox::Yes) {
+                // 玩家确认退出，直接杀掉整个程序
+                QApplication::quit();
+            }
+            // 如果玩家点了 No，因为前面已经 ignore 了，窗口会保持原样，什么都不用做
+
+            return true; 
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
