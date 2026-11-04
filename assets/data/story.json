@@ -1,48 +1,50 @@
 {
   "sorting_quiz": [
     {
-      "question": "开学第一天早上，你最期待什么？",
+      "question": "如果你可以拥有任何一种能力，你想选择以下哪种？",
       "options": [
-        {"text": "去球场看魁地奇训练", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "在图书馆翻到一本禁书", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "和室友一起吃早餐交朋友", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "想想新学期怎么当上干部", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "读心术", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "隐形术", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "超越常人的力量", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "与动物交流的能力", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "改变过去的能力", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "随意改变外貌的能力", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
       ]
     },
     {
-      "question": "半夜走廊传来一声怪响，你怎么办？",
+      "question": "你面前有四个高脚杯。你会选择喝？",
       "options": [
-        {"text": "抄起魔杖冲上去看", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "先记下位置，回去查书", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "叫上室友一起去", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "关紧门装睡，明早再说", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "泡沫绵密，像含有碎钻般闪耀着的银色液体。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "香滑浓稠，闻着像巧克力和李子口味的紫色饮料。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "耀眼的金色液体，令房间里充满了跳动的光斑。", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "像墨水般闪烁的神秘黑色液体，散发出的烟雾令你眼前浮现出奇怪的幻象。", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
       ]
     },
     {
-      "question": "魔药课上同学的坩埚炸了，你第一反应是？",
+      "question": "一个麻瓜向你对峙，说他确定你是个巫师，你会怎么做？",
       "options": [
-        {"text": "笑出声，再冲上去帮忙", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "先把自己的抹布递过去", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "记下他到底哪一步做错了", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "默默挪远点，别溅到自己", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "问他为什么有这种想法。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
+        {"text": "承认，并问他要不要免费体验一下恶咒。", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "承认，然后走开，让他自己琢磨你是不是在吹牛。", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "告诉他你怀疑他精神方面有问题，并提出帮忙给医生打电话。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3}
       ]
     },
     {
-      "question": "家养小精灵在你枕边留了块蛋糕，你怎么处理？",
+      "question": "你最害怕哪种噩梦？",
       "options": [
-        {"text": "一边吃一边给全屋人吹牛", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "研究一下配方是什么", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "分给身边的人一起吃", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "藏起来留到最馋的时候", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "站在某处的最高点，突然发现四周没有任何你的手脚能够着的地方，也没有护栏。", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "被关在四周漆黑，没有窗户的房间里，发现门锁眼中有一只眼睛看着你。", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "一觉醒来发现你的家人朋友都不认识你了。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "被迫用一种愚蠢的声音讲话，几乎没人听得懂你说的话，大家都嘲笑你。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0}
       ]
     },
     {
-      "question": "考试周你熬夜复习，发现室友发烧了，你怎么办？",
+      "question": "那条路对你最有吸引力？",
       "options": [
-        {"text": "背起他就去庞弗雷夫人那儿", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
-        {"text": "翻魔药书，看自己能帮上什么", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0},
-        {"text": "通宵照顾他，天亮帮他补重点", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
-        {"text": "留杯热水，自己继续背题", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0}
+        {"text": "阳光明媚的宽阔草地。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 3},
+        {"text": "黑暗狭窄，点着灯笼的小巷。", "gryffindor": 0, "slytherin": 3, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "森林中洒满落叶的曲折小径。", "gryffindor": 3, "slytherin": 0, "ravenclaw": 0, "hufflepuff": 0},
+        {"text": "两边都是古老建筑的鹅卵石街道。", "gryffindor": 0, "slytherin": 0, "ravenclaw": 3, "hufflepuff": 0}
       ]
     }
   ],
