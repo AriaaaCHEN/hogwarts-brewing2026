@@ -155,7 +155,8 @@ MainWindow::MainWindow(QWidget *parent)
     // 8. 聊天列表和聊天详情
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
-        QPoint dialogPos = m_brewingPage->geometry().center() - m_chatListPage->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_chatListPage->rect().center();
         m_chatListPage->move(dialogPos);
         m_chatListPage->open();
     });
@@ -167,10 +168,11 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
         m_chatListPage->hide();
         
-        // 👇 TODO: 等 B 补充 setCharacter 接口后再放开
+        // TODO: 等 B 补充 setCharacter 接口后再放开
         // m_chatDialog->setCharacter(charId); 
         
-        QPoint dialogPos = m_brewingPage->geometry().center() - m_chatDialog->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_chatDialog->rect().center();
         m_chatDialog->move(dialogPos);
         m_chatDialog->open();
     });
@@ -187,7 +189,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_chatDialog, &ChatDialog::sendMessage, this, [this](const QString& text) {
         m_chatDialog->appendMessage("我", text);
         
-        // 👇 TODO: 等 B 补充 getCurrentCharId 接口后再放开
+        // TODO: 等 B 补充 getCurrentCharId 接口后再放开
         // QString currentChatId = m_chatDialog->getCurrentCharId(); 
         
         QTimer::singleShot(1000, this, [this]() {
@@ -201,7 +203,8 @@ MainWindow::MainWindow(QWidget *parent)
     // 9. 接入菜单弹窗
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
-        QPoint dialogPos = m_brewingPage->geometry().center() - m_menuDialog->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_menuDialog->rect().center();
         m_menuDialog->move(dialogPos);
         m_menuDialog->exec();
     });
@@ -221,7 +224,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_brewingPage, &BrewingPage::navTaskClicked, this, [this]() {
         int currentTask = GameData::instance().save().currentTask;
         m_taskDialog->updateTaskInfo(currentTask);
-        QPoint dialogPos = m_brewingPage->geometry().center() - m_taskDialog->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_taskDialog->rect().center();
         m_taskDialog->move(dialogPos);
         m_taskDialog->exec();
     });
