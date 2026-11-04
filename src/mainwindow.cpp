@@ -66,7 +66,7 @@ MainWindow::MainWindow(QWidget *parent)
     // 3. 对接标题页
     // ==========================================
     connect(m_titlePage, &TitlePage::startClicked, this, [this]() {
-        // 👇 新增：开始新游戏，彻底重置旧存档
+        // 👇 开始新游戏，彻底重置旧存档（修复Bug #1）
         GameData::instance().resetSave();
         
         hideAllPages();
@@ -99,10 +99,10 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     // ==========================================
-    // 6. 【核心融合】对接魔药台任务完成逻辑 (A的星级与任务赋值)
+    // 6. 【核心融合】对接魔药台任务完成逻辑
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        // 任务单要求：直接累加，0星也保留
+        // 任务单要求：直接累加，0星也保留（修复Bug #2）
         GameData::instance().save().stars += stars;
         qDebug() << "任务" << taskId << "完成，获得星级:" << stars << " 当前总星级:" << GameData::instance().save().stars;
 
@@ -122,7 +122,8 @@ MainWindow::MainWindow(QWidget *parent)
         } else if (taskId == 2) {
             showStory("house_friend_unlock");
             GameData::instance().save().currentTask = 3;
-            QString friendId = "house_friend"; // 统一角色 ID
+            // 👇 统一角色 ID（修复Bug #7）
+            QString friendId = "house_friend"; 
             if (!GameData::instance().save().unlockedChars.contains(friendId)) {
                 GameData::instance().save().unlockedChars.append(friendId);
             }
@@ -130,8 +131,9 @@ MainWindow::MainWindow(QWidget *parent)
 
         GameData::instance().saveToDisk();
     });
+
     // ==========================================
-    // 7. 【核心融合】对接剧情页 (A写的剧情看完了去哪)
+    // 7. 对接剧情页
     // ==========================================
     connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
         int task = GameData::instance().save().currentTask;
@@ -145,7 +147,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     // ==========================================
-    // 8. 聊天列表和聊天详情 (B的弹窗逻辑)
+    // 8. 聊天列表和聊天详情
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
         QPoint dialogPos = m_brewingPage->geometry().center() - m_chatListPage->rect().center();
@@ -160,8 +162,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
         m_chatListPage->hide();
         
-        // 👇 第三步：把玩家选的角色 ID（charId）传给聊天窗口
-        m_chatDialog->setCharacter(charId); 
+        // 👇 TODO: 等 B 补充 setCharacter 接口后再放开
+        // m_chatDialog->setCharacter(charId); 
         
         QPoint dialogPos = m_brewingPage->geometry().center() - m_chatDialog->rect().center();
         m_chatDialog->move(dialogPos);
@@ -180,18 +182,18 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_chatDialog, &ChatDialog::sendMessage, this, [this](const QString& text) {
         m_chatDialog->appendMessage("我", text);
         
-        // 👇 第四步：记录发消息这一刻的当前角色，防止切人后串台
-        QString currentChatId = m_chatDialog->getCurrentCharId(); 
+        // 👇 TODO: 等 B 补充 getCurrentCharId 接口后再放开
+        // QString currentChatId = m_chatDialog->getCurrentCharId(); 
         
-        QTimer::singleShot(1000, this, [this, currentChatId]() {
-            if (m_chatDialog->getCurrentCharId() == currentChatId) {
+        QTimer::singleShot(1000, this, [this]() {
+            // if (m_chatDialog->getCurrentCharId() == currentChatId) {
                 m_chatDialog->appendMessage("赫敏", "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！");
-            }
+            // }
         });
     });
 
     // ==========================================
-    // 9. 接入菜单弹窗 (B的逻辑)
+    // 9. 接入菜单弹窗
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
         QPoint dialogPos = m_brewingPage->geometry().center() - m_menuDialog->rect().center();
@@ -209,7 +211,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     // ==========================================
-    // 10. 接入任务弹窗 (B的逻辑)
+    // 10. 接入任务弹窗
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navTaskClicked, this, [this]() {
         int currentTask = GameData::instance().save().currentTask;
