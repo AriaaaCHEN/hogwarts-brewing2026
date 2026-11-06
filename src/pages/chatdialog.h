@@ -1,4 +1,3 @@
-
 #ifndef CHATDIALOG_H
 #define CHATDIALOG_H
 
@@ -18,7 +17,14 @@ class ChatDialog : public QDialog
 public:
     explicit ChatDialog(QWidget *parent = nullptr);
 
-    void appendMessage(const QString& sender, const QString& text);
+    // 设置当前聊天角色
+    void setCharacter(const QString &charId);
+
+    // 获取当前聊天角色 ID
+    QString getCurrentCharId() const;
+
+    // 追加一条聊天消息
+    void appendMessage(const QString &sender, const QString &text);
 
 signals:
     void requestBack();
@@ -31,6 +37,8 @@ private:
     QWidget *m_contentWidget;
     QLineEdit *m_messageInput;
     QPushButton *m_sendButton;
+
+    QString m_currentCharId;
 
     int m_currentY = 10;
 };

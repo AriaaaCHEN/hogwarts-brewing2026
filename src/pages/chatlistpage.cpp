@@ -1,9 +1,10 @@
-
 #include "chatlistpage.h"
+#include "../gamedata.h"
 
 #include <QLabel>
 #include <QPushButton>
 #include <QPixmap>
+#include <QDebug>
 
 ChatListPage::ChatListPage(QWidget *parent)
     : QDialog(parent)
@@ -11,7 +12,7 @@ ChatListPage::ChatListPage(QWidget *parent)
     setWindowTitle("聊天列表");
     setFixedSize(480, 800);
 
-    // 背景图片
+    // ==================== 背景图片 ====================
     m_backgroundLabel = new QLabel(this);
     m_backgroundLabel->setGeometry(0, 0, 480, 800);
     m_backgroundLabel->setPixmap(
@@ -20,7 +21,38 @@ ChatListPage::ChatListPage(QWidget *parent)
         );
     m_backgroundLabel->setScaledContents(true);
 
-    // 角色按钮统一样式
+    // ==================== 空列表提示 ====================
+    m_emptyLabel = new QLabel("暂无解锁的聊天对象", this);
+    m_emptyLabel->setGeometry(56, 350, 368, 50);
+    m_emptyLabel->setAlignment(Qt::AlignCenter);
+    m_emptyLabel->setStyleSheet(
+        "color: white; font-size: 20px; font-weight: bold; background: transparent;"
+        );
+    m_emptyLabel->hide();
+}
+
+void ChatListPage::clearDynamicButtons()
+{
+    for (QPushButton *btn : m_dynamicButtons) {
+        delete btn;
+    }
+    m_dynamicButtons.clear();
+}
+
+void ChatListPage::refreshList()
+{
+    clearDynamicButtons();
+
+    // 从 GameData 读取已解锁的角色列表
+    QStringList unlocked = GameData::instance().save().unlockedChars;
+
+    if (unlocked.isEmpty()) {
+        m_emptyLabel->show();
+        return;
+    }
+
+    m_emptyLabel->hide();
+
     QString buttonStyle =
         "QPushButton {"
         "background-color: rgba(255, 0, 0, 80);"
@@ -32,59 +64,33 @@ ChatListPage::ChatListPage(QWidget *parent)
         "background-color: rgba(255, 0, 0, 130);"
         "}";
 
-    // Harry
-    m_harryButton = new QPushButton("哈利", this);
-    m_harryButton->setGeometry(56, 144, 368, 96);
-    m_harryButton->setStyleSheet(buttonStyle);
-    m_harryButton->setAutoDefault(false);
-    m_harryButton->setDefault(false);
+    int startY = 144;
+    int height = 96;
+    int spacing = 24;
 
-    // Hermione
-    m_hermioneButton = new QPushButton("赫敏", this);
-    m_hermioneButton->setGeometry(56, 264, 368, 96);
-    m_hermioneButton->setStyleSheet(buttonStyle);
-    m_hermioneButton->setAutoDefault(false);
-    m_hermioneButton->setDefault(false);
+    for (int i = 0; i < unlocked.size(); ++i) {
+        QString charId = unlocked.at(i);
+        QString displayName = charId;
 
-    // Ron
-    m_ronButton = new QPushButton("罗恩", this);
-    m_ronButton->setGeometry(56, 384, 368, 96);
-    m_ronButton->setStyleSheet(buttonStyle);
-    m_ronButton->setAutoDefault(false);
-    m_ronButton->setDefault(false);
+        // 角色 ID 到名字的映射
+        if (charId == "hagrid") displayName = "海格";
+        else if (charId == "hermione") displayName = "赫敏";
+        else if (charId == "house_friend") displayName = "学院伙伴";
+        else if (charId == "harry") displayName = "哈利";
+        else if (charId == "ron") displayName = "罗恩";
+        else if (charId == "draco") displayName = "德拉科";
 
-    // Draco
-    m_dracoButton = new QPushButton("德拉科", this);
-    m_dracoButton->setGeometry(56, 504, 368, 96);
-    m_dracoButton->setStyleSheet(buttonStyle);
-    m_dracoButton->setAutoDefault(false);
-    m_dracoButton->setDefault(false);
+        QPushButton *btn = new QPushButton(displayName, this);
+        btn->setGeometry(56, startY + i * (height + spacing), 368, height);
+        btn->setStyleSheet(buttonStyle);
+        btn->setAutoDefault(false);
+        btn->setDefault(false);
 
-    // 返回按钮
-    m_backButton = new QPushButton("返回", this);
-    m_backButton->setGeometry(56, 704, 80, 48);
-    m_backButton->setStyleSheet(buttonStyle);
-    m_backButton->setAutoDefault(false);
-    m_backButton->setDefault(false);
+        connect(btn, &QPushButton::clicked, this, [this, charId]() {
+            emit characterSelected(charId);
+        });
 
-    // 角色选择信号
-    connect(m_harryButton, &QPushButton::clicked, this, [this]() {
-        emit characterSelected("harry");
-    });
-
-    connect(m_hermioneButton, &QPushButton::clicked, this, [this]() {
-        emit characterSelected("hermione");
-    });
-
-    connect(m_ronButton, &QPushButton::clicked, this, [this]() {
-        emit characterSelected("ron");
-    });
-
-    connect(m_dracoButton, &QPushButton::clicked, this, [this]() {
-        emit characterSelected("draco");
-    });
-
-    // 返回按钮
-    connect(m_backButton, &QPushButton::clicked,
-            this, &ChatListPage::requestBack);
+        btn->show();
+        m_dynamicButtons.append(btn);
+    }
 }

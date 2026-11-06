@@ -164,6 +164,9 @@ MainWindow::MainWindow(QWidget *parent)
     // 8. 聊天列表和聊天详情
     // ==========================================
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
+        // 在打开列表前，刷新一次动态按钮
+        m_chatListPage->refreshList();
+
         QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
         QPoint dialogPos = globalPos - m_chatListPage->rect().center();
         m_chatListPage->move(dialogPos);
@@ -175,12 +178,11 @@ MainWindow::MainWindow(QWidget *parent)
     });
 
     connect(m_chatListPage, &ChatListPage::characterSelected, this, [this](const QString& charId) {
-        Q_UNUSED(charId);
         m_chatListPage->hide();
-        
-        // TODO: 等 B 补充 setCharacter 接口后再放开
-        // m_chatDialog->setCharacter(charId); 
-        
+
+        // 解开注释：设置当前聊天角色
+        m_chatDialog->setCharacter(charId);
+
         QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
         QPoint dialogPos = globalPos - m_chatDialog->rect().center();
         m_chatDialog->move(dialogPos);
@@ -198,17 +200,40 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(m_chatDialog, &ChatDialog::sendMessage, this, [this](const QString& text) {
         m_chatDialog->appendMessage("我", text);
-        
-        // TODO: 等 B 补充 getCurrentCharId 接口后再放开
-        // QString currentChatId = m_chatDialog->getCurrentCharId(); 
-        
-        QTimer::singleShot(1000, this, [this]() {
-            // if (m_chatDialog->getCurrentCharId() == currentChatId) {
-                m_chatDialog->appendMessage("赫敏", "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！");
-            // }
+
+        // 解开注释：记录当前聊天的角色 ID
+        QString currentChatId = m_chatDialog->getCurrentCharId();
+
+        QTimer::singleShot(1000, this, [this, currentChatId]() {
+            // 防串台检查：如果窗口没关，且当前角色还是发送消息时的角色
+            if (m_chatDialog->isVisible() && m_chatDialog->getCurrentCharId() == currentChatId) {
+                QString replySender = "对方";
+                QString replyText = "我听到了。";
+
+                if (currentChatId == "hermione") {
+                    replySender = "赫敏";
+                    replyText = "我刚才去查了一下《霍格沃茨：一段校史》，你说的这个情况确实很奇妙！";
+                } else if (currentChatId == "hagrid") {
+                    replySender = "海格";
+                    replyText = "哈哈，那可真不错！来块岩皮饼吗？";
+                } else if (currentChatId == "house_friend") {
+                    replySender = "学院伙伴";
+                    replyText = "听起来很有趣，回头我们再一起去图书馆吧。";
+                } else if (currentChatId == "harry") {
+                    replySender = "哈利";
+                    replyText = "确实，我们要不要去找罗恩商量一下？";
+                } else if (currentChatId == "ron") {
+                    replySender = "罗恩";
+                    replyText = "梅林的胡子啊！这可太神奇了。";
+                } else if (currentChatId == "draco") {
+                    replySender = "德拉科";
+                    replyText = "哼，这点小事也值得大惊小怪。";
+                }
+
+                m_chatDialog->appendMessage(replySender, replyText);
+            }
         });
     });
-
     // ==========================================
     // 9. 接入菜单弹窗
     // ==========================================

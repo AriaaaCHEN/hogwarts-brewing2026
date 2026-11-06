@@ -14,6 +14,7 @@ class QPushButton;
 class QProgressBar;
 class QHideEvent;
 class QShowEvent;
+class QCloseEvent;
 
 class BrewingPage : public QWidget
 {
@@ -36,10 +37,12 @@ signals:
     void navMenuClicked();
     void navTaskClicked();
     void navDialogClicked();
+    void requestClose();
 
 protected:
     void hideEvent(QHideEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
 
 private slots:
     void onSlotClicked();
