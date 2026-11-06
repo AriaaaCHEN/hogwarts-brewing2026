@@ -6,6 +6,7 @@
 
 class QLabel;
 class QPushButton;
+class QCloseEvent;
 
 class SortingHatPage : public QWidget
 {
@@ -16,6 +17,7 @@ public:
 
 signals:
     void introFinished();
+    void requestClose();
 
 private slots:
     void onContinueClicked();
@@ -24,9 +26,15 @@ private:
     QString loadStoryText() const;
     void updateLayout();
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private:
     QLabel *textLabel = nullptr;
     QPushButton *continueBtn = nullptr;
+
+    // 标记剧情数据是否成功加载
+    bool m_storyLoaded = false;
 };
 
 #endif // SORTINGHATPAGE_H

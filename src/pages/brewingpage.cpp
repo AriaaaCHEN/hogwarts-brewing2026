@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QHideEvent>
 #include <QShowEvent>
+#include <QCloseEvent>
 #include <QtGlobal>
 #include <algorithm>
 
@@ -359,7 +360,7 @@ void BrewingPage::setupTask(int taskId)
     if (statusResetTimer)
         statusResetTimer->stop();
 
-    currentTaskStars = 3;
+    currentTaskStars = GameData::instance().save().currentTaskStars;
 
     if (brewTimer)
         brewTimer->stop();
@@ -408,7 +409,12 @@ void BrewingPage::setupTask(int taskId)
         for (const auto &target : task.targets) {
             GameData::instance().save().bottleProgress[target.first] = 0;
         }
-        GameData::instance().saveToDisk();
+        const bool saveSuccess = GameData::instance().saveToDisk();
+        if (!saveSuccess && topInfoLabel) {
+            topInfoLabel->setText(
+                QString("%1\n存档保存失败！").arg(task.name + "：所有药水目标均已完成！")
+                );
+        }
 
         clearSlots();
         setOperationEnabled(false);
@@ -464,6 +470,12 @@ void BrewingPage::showEvent(QShowEvent *event)
                 );
         }
     }
+}
+
+void BrewingPage::closeEvent(QCloseEvent *event)
+{
+    event->ignore();
+    emit requestClose();
 }
 // ==================== 4. 点击槽位 ====================
 
@@ -827,10 +839,17 @@ void BrewingPage::onBrewTimerTimeout()
 
     QString recipeId;
     const bool success = checkRecipe(recipeId);
+    bool saveFailed = false;
 
+    // 熬制失败时扣除一颗星，并立即同步到内存存档。
     if (!success && currentTaskStars > 1) {
         currentTaskStars--;
+        GameData::instance().save().currentTaskStars = currentTaskStars;
         updateStarDisplay();
+
+        // 将扣星结果持久化到磁盘。
+        if (!GameData::instance().saveToDisk())
+            saveFailed = true;
     }
 
     emit potionBrewed(recipeId, success);
@@ -860,25 +879,42 @@ void BrewingPage::onBrewTimerTimeout()
             recipeProgress[recipeId] =
                 recipeProgress.value(recipeId, 0) + 1;
 
-            // 【断点续做】同步写入存档
-            GameData::instance().save().bottleProgress[recipeId] = recipeProgress[recipeId];
-            GameData::instance().saveToDisk();
+            // 断点续做：同步写入存档，并检查保存结果。
+            GameData::instance().save().bottleProgress[recipeId] =
+                recipeProgress[recipeId];
+
+            if (!GameData::instance().saveToDisk())
+                saveFailed = true;
         }
 
         updateTaskProgressLabel();
 
         if (isTaskComplete()) {
             if (topInfoLabel) {
-                topInfoLabel->setText(
-                    QString("%1：所有药水目标均已完成！").arg(task.name)
-                    );
+                QString message =
+                    QString("%1：所有药水目标均已完成！").arg(task.name);
+
+                if (saveFailed)
+                    message += "\n存档保存失败！";
+
+                topInfoLabel->setText(message);
             }
 
-            // 【断点续做】任务完成，清空当前任务的进度缓存
+            // 任务完成：清空当前任务的进度缓存，并检查保存结果。
             for (const auto &target : task.targets) {
                 GameData::instance().save().bottleProgress[target.first] = 0;
             }
-            GameData::instance().saveToDisk();
+
+            if (!GameData::instance().saveToDisk())
+                saveFailed = true;
+
+            // 如果清空进度时保存失败，也保留任务完成提示并追加错误信息。
+            if (saveFailed && topInfoLabel) {
+                topInfoLabel->setText(
+                    QString("%1：所有药水目标均已完成！\n存档保存失败！")
+                        .arg(task.name)
+                    );
+            }
 
             // 完成任务时清空最后一锅。
             clearSlots();
@@ -893,9 +929,12 @@ void BrewingPage::onBrewTimerTimeout()
             GameData::instance().recipeById(recipeId);
 
         if (topInfoLabel) {
-            topInfoLabel->setText(
-                QString("成功制作：%1").arg(brewedRecipe.name)
-                );
+            QString message = QString("成功制作：%1").arg(brewedRecipe.name);
+
+            if (saveFailed)
+                message += "\n存档保存失败！";
+
+            topInfoLabel->setText(message);
         }
 
         // 2 秒后恢复任务进度提示。
@@ -903,9 +942,13 @@ void BrewingPage::onBrewTimerTimeout()
             statusResetTimer->start(2000);
     } else {
         if (topInfoLabel) {
-            topInfoLabel->setText(
-                "熬制失败！请检查材料、槽位、剂量和搅拌步骤"
-                );
+            QString message =
+                "熬制失败！请检查材料、槽位、剂量和搅拌步骤";
+
+            if (saveFailed)
+                message += "\n存档保存失败！";
+
+            topInfoLabel->setText(message);
         }
 
         // 2 秒后恢复任务进度提示。

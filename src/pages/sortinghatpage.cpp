@@ -10,6 +10,7 @@
 #include <QJsonParseError>
 #include <QFont>
 #include <QDebug>
+#include <QCloseEvent>
 #include <QtGlobal>
 
 // ================= 构造函数 =================
@@ -39,7 +40,14 @@ SortingHatPage::SortingHatPage(QWidget *parent)
         );
 
     // 读取 JSON 中的剧情内容
-    textLabel->setText(loadStoryText());
+    const QString storyText = loadStoryText();
+
+    textLabel->setText(storyText);
+
+    // 判断剧情是否加载成功
+    m_storyLoaded = !storyText.startsWith(
+        QStringLiteral("数据加载失败")
+        );
 
     // ================= 继续按钮 =================
 
@@ -63,6 +71,9 @@ SortingHatPage::SortingHatPage(QWidget *parent)
         "}"
         );
 
+    // 剧情加载失败时，不允许继续进入答题页面
+    continueBtn->setEnabled(m_storyLoaded);
+
     connect(
         continueBtn,
         &QPushButton::clicked,
@@ -82,16 +93,12 @@ void SortingHatPage::updateLayout()
 
     // ================= 剧情文字位置 =================
 
-    // 文字区域宽度为页面宽度的 80%
     const int labelW = qMax(1, qRound(1280 * 0.8));
 
-    // 文字区域高度固定为 250 像素
     const int labelH = 250;
 
-    // 水平居中
     const int labelX = (1280 - labelW) / 2;
 
-    // 垂直放在屏幕中下方
     const int labelY = qRound(720 * 0.55);
 
     textLabel->setGeometry(
@@ -106,10 +113,8 @@ void SortingHatPage::updateLayout()
     const int buttonW = 160;
     const int buttonH = 50;
 
-    // 水平居中
     const int buttonX = (1280 - buttonW) / 2;
 
-    // 默认位于文字下方，间距 30 像素
     int buttonY = textLabel->y()
                   + textLabel->height()
                   + 30;
@@ -133,100 +138,155 @@ void SortingHatPage::updateLayout()
 
 QString SortingHatPage::loadStoryText() const
 {
-    // 从 Qt 资源系统读取文件，而不是读取工作目录中的相对路径
     const QString filePath =
         QStringLiteral(":/assets/data/story.json");
 
     QFile file(filePath);
 
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "无法打开分院剧情资源：" << filePath;
+        qWarning() << "错误：无法打开分院剧情资源："
+                   << filePath;
+
         qWarning() << "请检查 .qrc 文件是否包含 story.json。";
 
-        return QStringLiteral("剧情加载失败，请检查游戏资源文件。");
+        return QStringLiteral("数据加载失败：无法读取分院剧情资源。");
     }
 
     const QByteArray jsonData = file.readAll();
+
     file.close();
 
-    // 解析 JSON
+    // ================= 解析 JSON =================
+
     QJsonParseError parseError;
 
     const QJsonDocument document =
         QJsonDocument::fromJson(jsonData, &parseError);
 
     if (parseError.error != QJsonParseError::NoError) {
-        qWarning() << "分院剧情 JSON 解析失败："
+        qWarning() << "错误：分院剧情 JSON 解析失败："
                    << parseError.errorString();
 
-        return QStringLiteral("剧情加载失败，请检查 JSON 格式。");
+        return QStringLiteral("数据加载失败：分院剧情 JSON 格式错误。");
     }
 
     // 根节点必须是对象
     if (!document.isObject()) {
-        qWarning() << "分院剧情 JSON 的根节点不是对象。";
+        qWarning() << "错误：分院剧情 JSON 的根节点不是对象。";
 
-        return QStringLiteral("剧情加载失败，JSON 数据结构不正确。");
+        return QStringLiteral("数据加载失败：剧情 JSON 数据结构不正确。");
     }
 
     const QJsonObject rootObject = document.object();
+
     const QJsonValue nodesValue = rootObject.value("nodes");
 
     // nodes 必须是数组
     if (!nodesValue.isArray()) {
-        qWarning() << "分院剧情 JSON 缺少有效的 nodes 数组。";
+        qWarning() << "错误：分院剧情 JSON 缺少有效的 nodes 数组。";
 
-        return QStringLiteral("剧情加载失败，缺少剧情节点。");
+        return QStringLiteral("数据加载失败：缺少剧情节点。");
     }
 
     const QJsonArray nodes = nodesValue.toArray();
 
-    // 查找 sorting_start 节点
+    if (nodes.isEmpty()) {
+        qWarning() << "错误：分院剧情 nodes 数组为空。";
+
+        return QStringLiteral("数据加载失败：剧情节点为空。");
+    }
+
+    // ================= 查找 sorting_start 节点 =================
+
     for (const QJsonValue &nodeValue : nodes) {
         if (!nodeValue.isObject()) {
+            qWarning() << "警告：发现无效的剧情节点，已跳过。";
             continue;
         }
 
         const QJsonObject nodeObject = nodeValue.toObject();
 
-        if (nodeObject.value("id").toString()
-            != QStringLiteral("sorting_start")) {
+        const QJsonValue idValue = nodeObject.value("id");
+
+        if (!idValue.isString()) {
+            qWarning() << "警告：剧情节点缺少有效的 id 字段，已跳过。";
             continue;
         }
 
-        // 【关键修复】D 的 JSON 用的是 lines 数组，而不是 text 字符串
-        QJsonValue linesValue = nodeObject.value("lines");
-        QString storyText = "";
+        if (idValue.toString() != QStringLiteral("sorting_start")) {
+            continue;
+        }
+
+        QString storyText;
+
+        // 优先读取 lines 数组
+        const QJsonValue linesValue = nodeObject.value("lines");
 
         if (linesValue.isArray()) {
-            QJsonArray linesArray = linesValue.toArray();
-            for (const QJsonValue &lineVal : linesArray) {
-                storyText += lineVal.toString() + "\n";
+            const QJsonArray linesArray = linesValue.toArray();
+
+            for (const QJsonValue &lineValue : linesArray) {
+                if (!lineValue.isString()) {
+                    qWarning() << "警告：sorting_start 的 lines 中存在非字符串内容，已跳过。";
+                    continue;
+                }
+
+                const QString line = lineValue.toString().trimmed();
+
+                if (!line.isEmpty()) {
+                    if (!storyText.isEmpty()) {
+                        storyText += "\n";
+                    }
+
+                    storyText += line;
+                }
             }
-        } else {
-            // 如果以后 D 改成了 text，这里也能兼容
-            storyText = nodeObject.value("text").toString();
+        }
+
+        // 兼容 text 字符串字段
+        if (storyText.trimmed().isEmpty()) {
+            const QJsonValue textValue = nodeObject.value("text");
+
+            if (textValue.isString()) {
+                storyText = textValue.toString().trimmed();
+            }
         }
 
         storyText = storyText.trimmed();
 
         if (storyText.isEmpty()) {
-            qWarning() << "sorting_start 节点的剧情文本为空。";
-            return QStringLiteral("剧情加载失败，剧情文本为空。");
+            qWarning() << "错误：sorting_start 节点缺少有效的 lines 或 text 内容。";
+
+            return QStringLiteral("数据加载失败：分院剧情文本为空。");
         }
 
         return storyText;
     }
 
-    qWarning() << "没有找到 id 为 sorting_start 的剧情节点。";
+    qWarning() << "错误：没有找到 id 为 sorting_start 的剧情节点。";
 
-    return QStringLiteral("剧情加载失败，没有找到分院剧情。");
+    return QStringLiteral("数据加载失败：没有找到分院剧情。");
 }
 
 // ================= 点击继续 =================
 
 void SortingHatPage::onContinueClicked()
 {
+    // 防止剧情数据加载失败后仍然进入答题页面
+    if (!m_storyLoaded) {
+        qWarning() << "错误：分院剧情数据尚未成功加载，不能继续。";
+        return;
+    }
+
     // 发送信号，由主窗口负责切换到分院答题页面
     emit introFinished();
+}
+
+// ================= 拦截窗口关闭 =================
+
+void SortingHatPage::closeEvent(QCloseEvent *event)
+{
+    event->ignore();
+
+    emit requestClose();
 }

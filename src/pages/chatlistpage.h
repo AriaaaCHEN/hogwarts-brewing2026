@@ -1,9 +1,9 @@
-
 #ifndef CHATLISTPAGE_H
 #define CHATLISTPAGE_H
 
 #include <QDialog>
 #include <QString>
+#include <QList>
 
 class QLabel;
 class QPushButton;
@@ -15,18 +15,19 @@ class ChatListPage : public QDialog
 public:
     explicit ChatListPage(QWidget *parent = nullptr);
 
+    // 重新加载并刷新按钮列表
+    void refreshList();
+
 signals:
     void characterSelected(const QString& charId);
     void requestBack();
 
 private:
     QLabel *m_backgroundLabel;
+    QLabel *m_emptyLabel = nullptr;
+    QList<QPushButton*> m_dynamicButtons;
 
-    QPushButton *m_harryButton;
-    QPushButton *m_hermioneButton;
-    QPushButton *m_ronButton;
-    QPushButton *m_dracoButton;
-    QPushButton *m_backButton;
+    void clearDynamicButtons();
 };
 
-#endif
+#endif // CHATLISTPAGE_H

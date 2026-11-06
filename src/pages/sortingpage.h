@@ -1,21 +1,26 @@
 #ifndef SORTINGPAGE_H
 #define SORTINGPAGE_H
+
 #include <QWidget>
 #include <QList>
 #include <QString>
 #include <QLabel>
-#include <QVBoxLayout>
 #include <QPushButton>
-#include <QJsonArray> // 新增
+#include <QJsonArray>
 
-class SortingPage : public QWidget {
+class QCloseEvent;
+
+class SortingPage : public QWidget
+{
     Q_OBJECT
+
 public:
     explicit SortingPage(QWidget *parent = nullptr);
     void resetQuiz();
 
 signals:
     void finished(const QString& house);
+    void requestClose();
 
 private slots:
     void onOptionClicked(int optionIdx);
@@ -24,28 +29,47 @@ private slots:
 private:
     void showQuestion(int idx);
     void showResult();
-    void clearLayout(QLayout *layout);
-    void loadQuizFromJson(); // 👈 新增
+    void clearOptionButtons();
+    void loadQuizFromJson();
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
     int m_current = 0;
-    int m_scoreG = 0, m_scoreS = 0, m_scoreR = 0, m_scoreH = 0;
+
+    qint64 m_scoreG = 0;
+    qint64 m_scoreS = 0;
+    qint64 m_scoreR = 0;
+    qint64 m_scoreH = 0;
+
+    bool m_dataValid = false;
 
     QLabel *m_questionLabel = nullptr;
-    QVBoxLayout *m_optionsLayout = nullptr;
     QWidget *m_quizWidget = nullptr;
+    QWidget *m_optionsWidget = nullptr;
+
     QWidget *m_resultWidget = nullptr;
     QLabel *m_resultLabel = nullptr;
 
-    // 全新的题目数据结构，完全对齐 D 的 JSON 格式
-    struct QuizOption {
+    QList<QPushButton*> m_optionButtons;
+
+    struct QuizOption
+    {
         QString text;
-        int gScore, sScore, rScore, hScore;
+        int gScore = 0;
+        int sScore = 0;
+        int rScore = 0;
+        int hScore = 0;
     };
-    struct QuizQuestion {
+
+    struct QuizQuestion
+    {
         QString text;
         QList<QuizOption> options;
     };
+
     QList<QuizQuestion> m_questions;
 };
 
-#endif
+#endif // SORTINGPAGE_H
