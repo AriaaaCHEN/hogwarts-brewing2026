@@ -46,6 +46,17 @@ BrewingPage::BrewingPage(QWidget *parent)
         "color: #C58B18; border: none; }"
         );
 
+    // 搅拌次数提示：放在顶部任务信息下方，不遮挡原料按钮。
+    stirHintLabel = new QLabel(this);
+    stirHintLabel->setGeometry(450, 65, 380, 32);
+    stirHintLabel->setAlignment(Qt::AlignCenter);
+    stirHintLabel->setFont(QFont("Microsoft YaHei", 14, QFont::Bold));
+    stirHintLabel->setStyleSheet(
+        "QLabel { background-color: transparent; "
+        "color: #8B4513; border: none; }"
+        );
+    stirHintLabel->hide();
+
     // 右上角导航
     const QString navNames[3] = {"菜单", "任务", "对话"};
 
@@ -360,7 +371,12 @@ void BrewingPage::setupTask(int taskId)
     if (statusResetTimer)
         statusResetTimer->stop();
 
-    currentTaskStars = GameData::instance().save().currentTaskStars;
+    ++stirHintGeneration;
+    if (stirHintLabel)
+        stirHintLabel->hide();
+
+    currentTaskStars = qBound(
+        0, GameData::instance().save().currentTaskStars, 3);
 
     if (brewTimer)
         brewTimer->stop();
@@ -717,6 +733,29 @@ void BrewingPage::onStirClicked()
 
     ++stirCounts[targetSlot];
 
+    // 统计本锅累计搅拌次数，并在顶部短暂提示。
+    int totalStirCount = 0;
+    for (int i = 0; i < SLOT_COUNT; ++i)
+        totalStirCount += stirCounts[i];
+
+    if (stirHintLabel) {
+        const unsigned long long hintGeneration = ++stirHintGeneration;
+        stirHintLabel->setText(
+            QString("已搅拌 %1 下（当前槽位 %2：%3/%4）")
+                .arg(totalStirCount)
+                .arg(targetSlot + 1)
+                .arg(stirCounts[targetSlot])
+                .arg(requiredTimes)
+            );
+        stirHintLabel->show();
+
+        // 使用代数标记，避免连续点击时旧 singleShot 提前隐藏新提示。
+        QTimer::singleShot(1500, this, [this, hintGeneration]() {
+            if (hintGeneration == stirHintGeneration && stirHintLabel)
+                stirHintLabel->hide();
+        });
+    }
+
     if (topInfoLabel) {
         topInfoLabel->setText(
             QString("槽位 %1：已搅拌 %2/%3 次")
@@ -737,46 +776,28 @@ void BrewingPage::startBrewing()
     if (isBrewing)
         return;
 
-    bool hasMaterial = false;
+    // 开始熬制时隐藏搅拌提示。
+    ++stirHintGeneration;
+    if (stirHintLabel)
+        stirHintLabel->hide();
 
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (!slotMaterials[i].isEmpty()) {
-            hasMaterial = true;
+    // 不在开始时校验材料、剂量或搅拌步骤。
+    // 倒计时长度取当前任务第一个有效目标配方的 brewSeconds，
+    // 该配方仅用于提供时长，不代表玩家当前配方正确。
+    totalBrewSeconds = 0;
+    const TaskDef task = GameData::instance().taskById(currentTaskId);
 
-            if (slotDoses[i] < 1 || slotDoses[i] > 10) {
-                if (topInfoLabel) {
-                    topInfoLabel->setText(
-                        QString("槽位 %1 的剂量必须在 1～10 之间")
-                            .arg(i + 1)
-                        );
-                }
-                return;
-            }
+    for (const auto &target : task.targets) {
+        const int duration = getBrewDuration(target.first);
+        if (duration > 0) {
+            totalBrewSeconds = duration;
+            break;
         }
     }
 
-    if (!hasMaterial) {
-        if (topInfoLabel)
-            topInfoLabel->setText("坩埚是空的，请先放入原料！");
-        return;
-    }
-
-    // 必须先通过完整配方校验，才能进入倒计时。
-    QString recipeId;
-
-    if (!checkRecipe(recipeId)) {
-        if (topInfoLabel)
-            topInfoLabel->setText("当前材料与配方不符，无法熬制");
-        return;
-    }
-
-    totalBrewSeconds = getBrewDuration(recipeId);
-
-    if (totalBrewSeconds <= 0) {
-        if (topInfoLabel)
-            topInfoLabel->setText("无法读取当前配方的熬制时长");
-        return;
-    }
+    // 任务配置缺失时仍允许进入结算，使用 5 秒兜底，错误配方最终会失败。
+    if (totalBrewSeconds <= 0)
+        totalBrewSeconds = 5;
 
     remainingSeconds = totalBrewSeconds;
     isBrewing = true;
@@ -841,13 +862,16 @@ void BrewingPage::onBrewTimerTimeout()
     const bool success = checkRecipe(recipeId);
     bool saveFailed = false;
 
-    // 熬制失败时扣除一颗星，并立即同步到内存存档。
-    if (!success && currentTaskStars > 1) {
-        currentTaskStars--;
+    // 熬制失败时扣除一颗星，最低为 0 星，并同步到存档。
+    if (!success) {
+        if (currentTaskStars > 0)
+            --currentTaskStars;
+
+        currentTaskStars = qBound(0, currentTaskStars, 3);
         GameData::instance().save().currentTaskStars = currentTaskStars;
         updateStarDisplay();
 
-        // 将扣星结果持久化到磁盘。
+        // 即使当前已经是 0 星，也保存一次，确保内存与磁盘存档一致。
         if (!GameData::instance().saveToDisk())
             saveFailed = true;
     }
@@ -1286,7 +1310,9 @@ int BrewingPage::getBrewDuration(const QString &recipeId) const
     if (recipe.id.isEmpty() || recipe.brewSeconds <= 0)
         return 0;
 
-    return recipe.brewSeconds;
+    // 将配方原定熬制时间缩短为约一半，最短保留 3 秒。
+    // 例如：5 秒变为 3 秒，10 秒变为 5 秒，20 秒变为 10 秒。
+    return qMax(3, (recipe.brewSeconds + 1) / 2);
 }
 
 // ==================== 11. 剂量颜色 ====================
@@ -1424,6 +1450,9 @@ void BrewingPage::onResetClicked()
     }
 
     // 清空所有槽位、剂量和搅拌记录。
+    ++stirHintGeneration;
+    if (stirHintLabel)
+        stirHintLabel->hide();
     clearSlots();
 
     // 重置酿造进度。
@@ -1508,8 +1537,8 @@ void BrewingPage::updateStarDisplay()
     if (!starLabel)
         return;
 
-    const int stars = qBound(0, currentTaskStars, 3);
-    starLabel->setText(QString(stars, QChar(0x2605)));
+    currentTaskStars = qBound(0, currentTaskStars, 3);
+    starLabel->setText(QString(currentTaskStars, QChar(0x2605)));
 
     starLabel->setStyleSheet(
         "QLabel { background-color: transparent; "
