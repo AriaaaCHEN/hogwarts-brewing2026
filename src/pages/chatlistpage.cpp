@@ -4,16 +4,13 @@
 #include <QPushButton>
 #include <QPixmap>
 #include <QDebug>
-#include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonArray>
-#include <QJsonParseError>
 
 ChatListPage::ChatListPage(QWidget *parent)
     : QDialog(parent)
 {
-    setWindowTitle("聊天列表");
+    // 1. 去掉系统标题栏，设为透明背景
+    setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+    setAttribute(Qt::WA_TranslucentBackground);
     setFixedSize(480, 800);
 
     // ==================== 背景图片 ====================
@@ -21,16 +18,16 @@ ChatListPage::ChatListPage(QWidget *parent)
     m_backgroundLabel = new QLabel(this);
     m_backgroundLabel->setGeometry(0, 0, 480, 800);
 
-    m_backgroundLabel->setPixmap(
-        QPixmap(":/images/assets/images/reference/ref_chat_list_v1.png")
-            .scaled(
-                480,
-                800,
-                Qt::IgnoreAspectRatio,
-                Qt::SmoothTransformation
-                )
-        );
-
+    // 修正后的正确路径
+    QPixmap bgPix(":/assets/images/reference/ref_chat_list_v1.png");
+    if (!bgPix.isNull()) {
+        m_backgroundLabel->setPixmap(
+            bgPix.scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+            );
+    } else {
+        m_backgroundLabel->setStyleSheet("background-color: #2C2C2C;");
+        qDebug() << "警告：聊天列表背景图加载失败！";
+    }
     m_backgroundLabel->setScaledContents(true);
 
     // ==================== 空列表提示 ====================
@@ -38,81 +35,40 @@ ChatListPage::ChatListPage(QWidget *parent)
     m_emptyLabel = new QLabel("暂无聊天对象", this);
     m_emptyLabel->setGeometry(56, 350, 368, 50);
     m_emptyLabel->setAlignment(Qt::AlignCenter);
-
     m_emptyLabel->setStyleSheet(
-        "color: white;"
-        "font-size: 20px;"
-        "font-weight: bold;"
+        "color: rgba(200, 200, 200, 180);"
+        "font-size: 16px;"
+        "font-weight: normal;"
         "background: transparent;"
         );
-
     m_emptyLabel->hide();
 }
-
-
-// ==================== 清除动态按钮 ====================
 
 void ChatListPage::clearDynamicButtons()
 {
     for (QPushButton *btn : m_dynamicButtons) {
         delete btn;
     }
-
     m_dynamicButtons.clear();
 }
-
-
-// ==================== 刷新聊天列表 ====================
 
 void ChatListPage::refreshList()
 {
     clearDynamicButtons();
-
     m_emptyLabel->hide();
 
-    // ==================== 从 JSON 读取全部角色 ====================
+    // ==================== 固定四位常驻角色 ====================
+    struct CharInfo {
+        QString id;
+        QString name;
+    };
 
-    QFile file(":/assets/data/characters.json");
-
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-
-        qDebug() << "无法打开 characters.json";
-
-        m_emptyLabel->setText("角色数据加载失败");
-        m_emptyLabel->show();
-
-        return;
-    }
-
-    QJsonParseError parseError;
-
-    QJsonDocument document =
-        QJsonDocument::fromJson(file.readAll(), &parseError);
-
-    file.close();
-
-    if (parseError.error != QJsonParseError::NoError
-        || !document.isObject()) {
-
-        qDebug() << "characters.json 解析失败："
-                 << parseError.errorString();
-
-        m_emptyLabel->setText("角色数据加载失败");
-        m_emptyLabel->show();
-
-        return;
-    }
-
-    QJsonArray characters =
-        document.object().value("characters").toArray();
-
-    if (characters.isEmpty()) {
-
-        m_emptyLabel->setText("暂无聊天对象");
-        m_emptyLabel->show();
-
-        return;
-    }
+    QList<CharInfo> charList = {
+        {"harry", "哈利"},
+        {"hermione", "赫敏"},
+        {"ron", "罗恩"},
+        {"draco", "马尔福"}
+    };
 
     // ==================== 按钮样式 ====================
 
@@ -122,6 +78,7 @@ void ChatListPage::refreshList()
         "border: 1px solid rgba(255, 255, 255, 120);"
         "color: white;"
         "font-size: 18px;"
+        "border-radius: 10px;"
         "}"
         "QPushButton:hover {"
         "background-color: rgba(255, 0, 0, 130);"
@@ -133,57 +90,20 @@ void ChatListPage::refreshList()
     const int buttonHeight = 96;
     const int spacing = 24;
 
-    int buttonIndex = 0;
+    for (int i = 0; i < charList.size(); ++i) {
+        const CharInfo &info = charList.at(i);
 
-    for (const QJsonValue &value : characters) {
-
-        if (!value.isObject()) {
-            continue;
-        }
-
-        QJsonObject character = value.toObject();
-
-        QString charId =
-            character.value("id").toString();
-
-        QString displayName =
-            character.value("name").toString();
-
-        // 缺少必要字段时跳过该角色
-        if (charId.isEmpty() || displayName.isEmpty()) {
-            qDebug() << "跳过无效角色数据：" << character;
-            continue;
-        }
-
-        QPushButton *btn =
-            new QPushButton(displayName, this);
-
-        btn->setGeometry(
-            56,
-            startY + buttonIndex * (buttonHeight + spacing),
-            368,
-            buttonHeight
-            );
-
+        QPushButton *btn = new QPushButton(info.name, this);
+        btn->setGeometry(56, startY + i * (buttonHeight + spacing), 368, buttonHeight);
         btn->setStyleSheet(buttonStyle);
         btn->setAutoDefault(false);
         btn->setDefault(false);
 
-        connect(btn, &QPushButton::clicked, this, [this, charId]() {
-            emit characterSelected(charId);
+        connect(btn, &QPushButton::clicked, this, [this, id = info.id]() {
+            emit characterSelected(id);
         });
 
         btn->show();
-
         m_dynamicButtons.append(btn);
-
-        ++buttonIndex;
-    }
-
-    // 如果 JSON 有内容，但没有有效角色
-    if (buttonIndex == 0) {
-
-        m_emptyLabel->setText("暂无可用聊天对象");
-        m_emptyLabel->show();
     }
 }

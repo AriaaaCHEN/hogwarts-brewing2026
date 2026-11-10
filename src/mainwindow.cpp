@@ -557,14 +557,19 @@ MainWindow::MainWindow(QWidget *parent)
         );
 
     connect(m_brewingPage, &BrewingPage::potionBrewed, this,
-            [](const QString &recipeId, bool success) {
-
-                qDebug() << "收到魔药台信号 - 药水:"
-                         << recipeId
-                         << "是否成功:"
-                         << success;
+            [this](const QString &recipeId, bool success) {
+                Q_UNUSED(recipeId);
+                if (!success) {
+                    int task = GameData::instance().save().currentTask;
+                    if (task == 0) {
+                        showStory("hagrid_tut_fail"); // 教程失败
+                    } else if (task == 1) {
+                        showStory("fail_task1");      // 任务一失败
+                    } else if (task == 2) {
+                        showStory("fail_task2");      // 任务二失败
+                    }
+                }
             });
-
     // ==========================================
     // 12. 显示第一个页面
     // ==========================================
