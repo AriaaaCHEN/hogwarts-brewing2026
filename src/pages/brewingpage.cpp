@@ -10,7 +10,6 @@
 #include <QDebug>
 #include <QHideEvent>
 #include <QShowEvent>
-#include <QCloseEvent>
 #include <QtGlobal>
 #include <algorithm>
 
@@ -488,11 +487,6 @@ void BrewingPage::showEvent(QShowEvent *event)
     }
 }
 
-void BrewingPage::closeEvent(QCloseEvent *event)
-{
-    event->ignore();
-    emit requestClose();
-}
 // ==================== 4. 点击槽位 ====================
 
 void BrewingPage::onSlotClicked()

@@ -6,7 +6,6 @@
 
 class QLabel;
 class QPushButton;
-class QCloseEvent;
 
 class SortingHatPage : public QWidget
 {
@@ -17,7 +16,6 @@ public:
 
 signals:
     void introFinished();
-    void requestClose();
 
 private slots:
     void onContinueClicked();
@@ -25,9 +23,6 @@ private slots:
 private:
     QString loadStoryText() const;
     void updateLayout();
-
-protected:
-    void closeEvent(QCloseEvent *event) override;
 
 private:
     QLabel *textLabel = nullptr;

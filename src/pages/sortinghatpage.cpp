@@ -10,7 +10,6 @@
 #include <QJsonParseError>
 #include <QFont>
 #include <QDebug>
-#include <QCloseEvent>
 #include <QtGlobal>
 
 // ================= 构造函数 =================
@@ -280,13 +279,4 @@ void SortingHatPage::onContinueClicked()
 
     // 发送信号，由主窗口负责切换到分院答题页面
     emit introFinished();
-}
-
-// ================= 拦截窗口关闭 =================
-
-void SortingHatPage::closeEvent(QCloseEvent *event)
-{
-    event->ignore();
-
-    emit requestClose();
 }
