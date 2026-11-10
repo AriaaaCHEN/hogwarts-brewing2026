@@ -58,6 +58,7 @@ private:
 
     QLabel *topInfoLabel = nullptr;
     QLabel *starLabel = nullptr;
+    QLabel *stirHintLabel = nullptr;
     QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
 
     QList<QPushButton *> materialBtns;
@@ -90,6 +91,9 @@ private:
     bool currentTaskCompleted = false;
     int remainingSeconds = 0;
     int totalBrewSeconds = 0;
+
+    // 每次显示搅拌提示时递增，防止旧 singleShot 隐藏新提示。
+    unsigned long long stirHintGeneration = 0;
 
     void updateSlotHighlight();
     void updateSlotDisplay(int slotIndex);
