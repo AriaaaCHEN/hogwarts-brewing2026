@@ -482,37 +482,39 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
 
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
-
-        QPoint globalPos =
-            m_brewingPage->mapToGlobal(
-                m_brewingPage->rect().center()
-                );
-
-        QPoint dialogPos =
-            globalPos - m_menuDialog->rect().center();
-
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_menuDialog->rect().center();
         m_menuDialog->move(dialogPos);
         m_menuDialog->exec();
     });
 
-    connect(
-        m_menuDialog,
-        &MenuDialog::resumeClicked,
-        m_menuDialog,
-        &MenuDialog::accept
-        );
+    // 👇 新加了这四个按钮的完整逻辑
+    connect(m_menuDialog, &MenuDialog::resumeClicked, m_menuDialog, &MenuDialog::accept);
+    
+    connect(m_menuDialog, &MenuDialog::newGameClicked, this, [this]() {
+        m_menuDialog->accept();
+        GameData::instance().resetSave();
+        hideAllPages();
+        m_sortingHatPage->show();
+    });
 
-    connect(m_menuDialog, &MenuDialog::saveClicked, this, []() {
+    connect(m_menuDialog, &MenuDialog::backToTitleClicked, this, [this]() {
+        m_menuDialog->accept();
+        showTitle();
+    });
 
-        GameData::instance().saveToDisk();
-        qDebug() << "游戏已手动保存！";
+    connect(m_menuDialog, &MenuDialog::saveClicked, this, [this]() {
+        if (GameData::instance().saveToDisk()) {
+            QMessageBox::information(this, "保存成功", "游戏进度已成功保存！");
+        } else {
+            QMessageBox::warning(this, "保存失败", "无法写入存档，请检查磁盘空间！");
+        }
     });
 
     connect(m_menuDialog, &MenuDialog::exitClicked, this, []() {
-
         QApplication::quit();
     });
-
+    
     // ==========================================
     // 10. 接入任务弹窗
     // ==========================================

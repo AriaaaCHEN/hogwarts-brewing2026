@@ -2,29 +2,19 @@
 #define MENUDIALOG_H
 
 #include <QDialog>
-#include <QPushButton>
-#include <QLabel>
 
 class MenuDialog : public QDialog
 {
     Q_OBJECT
-
 public:
     explicit MenuDialog(QWidget *parent = nullptr);
 
 signals:
-    void saveClicked();
-    void settingsClicked();
-    void resumeClicked();
-    void exitClicked();
-
-private:
-    QLabel *m_titleLabel;
-
-    QPushButton *m_saveButton;
-    QPushButton *m_settingsButton;
-    QPushButton *m_resumeButton;
-    QPushButton *m_exitButton;
+    void resumeClicked();       // 继续游戏
+    void saveClicked();         // 保存游戏
+    void newGameClicked();      // 新游戏
+    void backToTitleClicked();  // 返回标题
+    void exitClicked();         // 退出
 };
 
 #endif // MENUDIALOG_H
