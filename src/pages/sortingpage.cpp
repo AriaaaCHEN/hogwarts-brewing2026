@@ -12,7 +12,6 @@
 #include <QMessageBox>
 #include <QStringList>
 #include <QDebug>
-#include <QCloseEvent>
 #include <cmath>
 #include <limits>
 
@@ -411,12 +410,4 @@ void SortingPage::resetQuiz()
     m_resultWidget->hide();
 
     showQuestion(0);
-}
-
-// ================= 拦截窗口关闭 =================
-
-void SortingPage::closeEvent(QCloseEvent *event)
-{
-    event->ignore();
-    emit requestClose();
 }

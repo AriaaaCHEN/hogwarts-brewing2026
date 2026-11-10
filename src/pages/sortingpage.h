@@ -8,8 +8,6 @@
 #include <QPushButton>
 #include <QJsonArray>
 
-class QCloseEvent;
-
 class SortingPage : public QWidget
 {
     Q_OBJECT
@@ -20,7 +18,6 @@ public:
 
 signals:
     void finished(const QString& house);
-    void requestClose();
 
 private slots:
     void onOptionClicked(int optionIdx);
@@ -31,9 +28,6 @@ private:
     void showResult();
     void clearOptionButtons();
     void loadQuizFromJson();
-
-protected:
-    void closeEvent(QCloseEvent *event) override;
 
 private:
     int m_current = 0;
