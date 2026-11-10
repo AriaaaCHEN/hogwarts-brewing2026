@@ -673,22 +673,15 @@ void MainWindow::showDialog(const QString &charId)
 void MainWindow::continueGame()
 {
     if (GameData::instance().loadFromDisk()) {
-
-        int task =
-            GameData::instance().save().currentTask;
-
+        int task = GameData::instance().save().currentTask;
         if (task == 0) {
             showBrewing(0);
-        }
-        else if (task == 1 || task == 2) {
+        } else if (task == 1 || task == 2) {
             showBrewing(task);
+        } else {
+            showStory("ending_1"); // 👈 修复：改成正确的结局节点
         }
-        else {
-            showStory("ending");
-        }
-
     } else {
-
         showSorting();
     }
 }
