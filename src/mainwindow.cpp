@@ -104,8 +104,14 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_sortingPage, &SortingPage::finished, this, [this](const QString& house) {
         GameData::instance().save().house = house;
         GameData::instance().saveToDisk();
-        // 不要直接进操作台，先播放海格的新手教程开场剧情！
-        showStory("hagrid_intro_1");
+        
+        // 👇 不要直接进操作台，先播放分院帽的最终确定台词！
+        QString nodeId = "sorting_done_g";
+        if (house == "slytherin") nodeId = "sorting_done_s";
+        else if (house == "ravenclaw") nodeId = "sorting_done_r";
+        else if (house == "hufflepuff") nodeId = "sorting_done_h";
+        
+        showStory(nodeId); 
     });
 
     // ==========================================
@@ -152,7 +158,13 @@ MainWindow::MainWindow(QWidget *parent)
         // 我们用 m_storyPage 当前正在播的节点，来决定下一步去哪
         QString currentNode = m_storyPage->property("currentNode").toString();
         
-        if (currentNode == "hagrid_intro_1") {
+        if (currentNode == "sorting_done_g" || 
+            currentNode == "sorting_done_s" || 
+            currentNode == "sorting_done_r" || 
+            currentNode == "sorting_done_h") {
+            showStory("hagrid_intro_1"); // 分院帽说完了，进海格教程！
+        }
+        else if (currentNode == "hagrid_intro_1") {
             showStory("hagrid_intro_2"); // 接着播海格教你做药
         } 
         else if (currentNode == "hagrid_intro_2") {
