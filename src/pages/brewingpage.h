@@ -22,7 +22,6 @@ class BrewingPage : public QWidget
 public:
     explicit BrewingPage(QWidget *parent = nullptr);
 
-    // 切换/初始化当前任务。任务完成后可通过再次调用该函数开始新任务。
     void setupTask(int taskId);
 
 public slots:
@@ -53,9 +52,11 @@ private slots:
 private:
     static constexpr int SLOT_COUNT = 4;
 
+    QLabel *bgLabel = nullptr; // 👈 背景图 QLabel
     QLabel *topInfoLabel = nullptr;
     QLabel *starLabel = nullptr;
     QLabel *stirHintLabel = nullptr;
+    QLabel *resultImageLabel = nullptr; // 药水图展示位
     QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
 
     QList<QPushButton *> materialBtns;
@@ -89,7 +90,6 @@ private:
     int remainingSeconds = 0;
     int totalBrewSeconds = 0;
 
-    // 每次显示搅拌提示时递增，防止旧 singleShot 隐藏新提示。
     unsigned long long stirHintGeneration = 0;
 
     void updateSlotHighlight();
@@ -104,7 +104,6 @@ private:
 
     int firstEmptySlot() const;
 
-    // 检查材料是否已经放入其他槽位
     bool isMaterialAlreadyPlaced(
         const QString &materialId,
         int excludeSlotIndex = -1
