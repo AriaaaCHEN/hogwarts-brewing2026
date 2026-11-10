@@ -28,7 +28,7 @@ public:
 
 signals:
     void requestBack();
-    void sendMessage(const QString& text);
+    void sendMessage(const QString &text);
 
 private:
     QLabel *m_backgroundLabel;
