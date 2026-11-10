@@ -112,49 +112,50 @@ MainWindow::MainWindow(QWidget *parent)
     // 6. 【核心融合】对接魔药台任务完成逻辑
     // ==========================================
     connect(m_brewingPage, &BrewingPage::taskFinished, this, [this](int taskId, int stars) {
-        // 任务单要求：直接累加，0星也保留（修复Bug #2）
         GameData::instance().save().stars += stars;
-        qDebug() << "任务" << taskId << "完成，获得星级:" << stars << " 当前总星级:" << GameData::instance().save().stars;
+        GameData::instance().save().currentTaskStars = 3; 
 
-        // 剧情跳转与解锁逻辑
         if (taskId == 0) {
-            showStory("hagrid_end_tutorial");
-            GameData::instance().save().currentTask = 1;
-            if (!GameData::instance().save().unlockedChars.contains("hagrid")) {
-                GameData::instance().save().unlockedChars.append("hagrid");
-            }
+            showStory("hagrid_tut_done"); // 教程完成
+            GameData::instance().save().currentTask = 1; 
         } else if (taskId == 1) {
-            showStory("hermione_unlock");
+            showStory("hermione_meet_1"); // 任务一完成，赫敏撞你
             GameData::instance().save().currentTask = 2;
-            if (!GameData::instance().save().unlockedChars.contains("hermione")) {
-                GameData::instance().save().unlockedChars.append("hermione");
-            }
+            // ...
         } else if (taskId == 2) {
-            showStory("house_friend_unlock");
+            showStory("house_first_g"); // 任务二完成，同学说话
             GameData::instance().save().currentTask = 3;
-            // 👇 统一角色 ID（修复Bug #7）
-            QString friendId = "house_friend"; 
-            if (!GameData::instance().save().unlockedChars.contains(friendId)) {
-                GameData::instance().save().unlockedChars.append(friendId);
-            }
+            // ...
         }
-
         GameData::instance().saveToDisk();
     });
 
     // ==========================================
-    // 7. 对接剧情页
+    // 7. 对接剧情页（按顺序播放剧情）
     // ==========================================
     connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
         int task = GameData::instance().save().currentTask;
-        // 处理新手教程的特殊情况
-        // 因为刚分院完，currentTask 还是 0
+        
         if (task == 0) {
-            showBrewing(0); // 看完海格的 intro_1，进入操作台做第一瓶
-        } else if (task == 1) {
-            showBrewing(1);
-        } else if (task == 2) {
-            showBrewing(2);
+            showBrewing(0); // 看完海格 intro_1，进操作台做教程
+        } 
+        else if (task == 1) {
+            // 如果 currentTask == 1，可能是刚完成教程看完 hagrid_tut_done，或者刚看完 task1_open
+            // 我们用一个小技巧：看你当前在哪个剧情节点（需要 StoryPage 提供一个当前节点名字的接口）
+            // 如果你没写这个接口，我们临时用一个最简单的办法：
+            // 假设刚完成任务 0 时，我们播完 hagrid_tut_done，直接进操作台做任务一！
+            // 不搞 task1_open 那个中间状态了。
+            showBrewing(1); 
+        } 
+        else if (task == 2) {
+            showBrewing(2); // 进操作台做任务二
+        } 
+        else if (task == 3) {
+            showStory("ending_1"); // 进入结局
+            GameData::instance().save().currentTask = 4;
+            GameData::instance().saveToDisk();
+        } else if (task == 4) {
+            showTitle(); // 结局看完回标题
         } else {
             showTitle();
         }

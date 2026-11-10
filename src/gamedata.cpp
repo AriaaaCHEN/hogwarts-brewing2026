@@ -129,10 +129,16 @@ void GameData::loadAll() {
     qDebug() << "成功加载配方:" << m_recipes.size() << "个, 任务:" << m_tasks.size() << "个";
 }
 
-// 👇 彻底重置
 void GameData::resetSave() {
-    m_save = SaveData(); // 重新构造，全部清零
-    qDebug() << "存档已彻底重置";
+    m_save = SaveData();
+    
+    // 👇 新增：不仅清空内存，还要删掉磁盘上的 save.json
+    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
+    if (QFile::exists(savePath)) {
+        QFile::remove(savePath);
+    }
+    
+    qDebug() << "存档已彻底重置（含磁盘文件）";
 }
 
 bool GameData::loadFromDisk() {
