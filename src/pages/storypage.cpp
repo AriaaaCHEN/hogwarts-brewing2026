@@ -33,11 +33,25 @@ StoryPage::StoryPage(QWidget *parent) : QWidget(parent) {
     );
     m_continueBtn->setCursor(Qt::PointingHandCursor);
     
-    connect(m_continueBtn, &QPushButton::clicked, this, &StoryPage::continueClicked);
+    // 连接按钮：点击时不是直接发信号，而是先播放下一句
+    connect(m_continueBtn, &QPushButton::clicked, this, [this]() {
+        m_currentLineIndex++;
+        if (m_currentLineIndex < m_currentLines.size()) {
+            // 还没播完，显示下一句
+            m_textLabel->setText(m_currentLines[m_currentLineIndex]);
+        } else {
+            // 句子播完了，发出信号，让主窗口切页
+            emit continueClicked();
+        }
+    });
 }
 
 void StoryPage::setNode(const QString& nodeId) {
-    // 从 JSON 读取
+    this->setProperty("currentNode", nodeId); // 记住当前节点
+    m_currentNodeId = nodeId;
+    m_currentLines.clear();
+    m_currentLineIndex = 0;
+
     QFile file(":/assets/data/story.json");
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning() << "无法打开 story.json 加载剧情！";
@@ -51,20 +65,20 @@ void StoryPage::setNode(const QString& nodeId) {
     for (const QJsonValue &nodeVal : nodes) {
         QJsonObject nodeObj = nodeVal.toObject();
         if (nodeObj.value("id").toString() == nodeId) {
-            // 找到对应节点，设置说话人和文本
             m_speakerLabel->setText(nodeObj.value("speaker").toString());
             
-            QString text = "";
             QJsonArray lines = nodeObj.value("lines").toArray();
             for (const QJsonValue &line : lines) {
-                text += line.toString() + "\n";
+                m_currentLines.append(line.toString());
             }
-            m_textLabel->setText(text.trimmed());
+
+            if (!m_currentLines.isEmpty()) {
+                m_textLabel->setText(m_currentLines[0]); // 显示第一句
+            }
             return;
         }
     }
 
-    // 如果没找到，显示兜底文本
     qWarning() << "没有找到剧情节点:" << nodeId;
     m_speakerLabel->setText("旁白");
     m_textLabel->setText("【剧情节点加载失败：" + nodeId + "】");

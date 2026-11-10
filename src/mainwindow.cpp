@@ -116,17 +116,30 @@ MainWindow::MainWindow(QWidget *parent)
         GameData::instance().save().currentTaskStars = 3; 
 
         if (taskId == 0) {
-            showStory("hagrid_tut_done"); // 教程完成
+            showStory("hagrid_tut_done"); // 教程完成的海格台词
             GameData::instance().save().currentTask = 1; 
         } else if (taskId == 1) {
-            showStory("hermione_meet_1"); // 任务一完成，赫敏撞你
+            showStory("hermione_meet_1"); // 赫敏撞你
             GameData::instance().save().currentTask = 2;
-            // ...
+            if (!GameData::instance().save().unlockedChars.contains("hermione")) {
+                GameData::instance().save().unlockedChars.append("hermione");
+            }
         } else if (taskId == 2) {
-            showStory("house_first_g"); // 任务二完成，同学说话
+            // 任务二做完，根据玩家学院决定播哪个
+            QString house = GameData::instance().save().house;
+            QString nodeId = "house_first_g";
+            if (house == "slytherin") nodeId = "house_first_s";
+            else if (house == "ravenclaw") nodeId = "house_first_r";
+            else if (house == "hufflepuff") nodeId = "house_first_h";
+            
+            showStory(nodeId); 
             GameData::instance().save().currentTask = 3;
-            // ...
+            QString friendId = "house_friend";
+            if (!GameData::instance().save().unlockedChars.contains(friendId)) {
+                GameData::instance().save().unlockedChars.append(friendId);
+            }
         }
+
         GameData::instance().saveToDisk();
     });
 
@@ -136,27 +149,53 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
         int task = GameData::instance().save().currentTask;
         
-        if (task == 0) {
-            showBrewing(0); // 看完海格 intro_1，进操作台做教程
+        // 我们用 m_storyPage 当前正在播的节点，来决定下一步去哪
+        QString currentNode = m_storyPage->property("currentNode").toString();
+        
+        if (currentNode == "hagrid_intro_1") {
+            showStory("hagrid_intro_2"); // 接着播海格教你做药
         } 
-        else if (task == 1) {
-            // 如果 currentTask == 1，可能是刚完成教程看完 hagrid_tut_done，或者刚看完 task1_open
-            // 我们用一个小技巧：看你当前在哪个剧情节点（需要 StoryPage 提供一个当前节点名字的接口）
-            // 如果你没写这个接口，我们临时用一个最简单的办法：
-            // 假设刚完成任务 0 时，我们播完 hagrid_tut_done，直接进操作台做任务一！
-            // 不搞 task1_open 那个中间状态了。
-            showBrewing(1); 
-        } 
-        else if (task == 2) {
-            showBrewing(2); // 进操作台做任务二
-        } 
-        else if (task == 3) {
-            showStory("ending_1"); // 进入结局
-            GameData::instance().save().currentTask = 4;
-            GameData::instance().saveToDisk();
-        } else if (task == 4) {
-            showTitle(); // 结局看完回标题
-        } else {
+        else if (currentNode == "hagrid_intro_2") {
+            showBrewing(0); // 教完了，进操作台做教程
+        }
+        else if (currentNode == "hagrid_tut_done") {
+            showStory("task1_open"); // 教程做完，播任务一开场
+        }
+        else if (currentNode == "task1_open") {
+            showBrewing(1); // 任务一开场播完，进操作台
+        }
+        else if (currentNode == "hermione_meet_4") {
+            showStory("unlock_hint_hermione"); // 赫敏登场完毕，播分院帽提示
+        }
+        else if (currentNode == "unlock_hint_hermione") {
+            showStory("task2_open"); // 提示完毕，播任务二开场
+        }
+        else if (currentNode == "task2_open") {
+            showBrewing(2); // 任务二开场完毕，进操作台
+        }
+        else if (currentNode == "house_first_g" || currentNode == "house_first_s" || currentNode == "house_first_r" || currentNode == "house_first_h") {
+            showStory("unlock_hint_house"); // 学院同学登场完毕，播分院帽提示
+        }
+        else if (currentNode == "unlock_hint_house") {
+            showStory("ending_1"); // 提示完毕，进入结局
+        }
+        else if (currentNode == "ending_1") {
+            showStory("ending_2");
+        }
+        else if (currentNode == "ending_2") {
+            showStory("ending_3");
+        }
+        else if (currentNode == "ending_3") {
+            showStory("ending_4");
+        }
+        else if (currentNode == "ending_4") {
+            showStory("ending_credit");
+        }
+        else if (currentNode == "ending_credit") {
+            showTitle(); // 结局看完，回标题
+        }
+        else {
+            // 兜底，防止卡死
             showTitle();
         }
     });
