@@ -19,15 +19,15 @@ public:
     void refreshList();
 
 signals:
-    void characterSelected(const QString& charId);
+    void characterSelected(const QString &charId);
     void requestBack();
 
 private:
     QLabel *m_backgroundLabel;
     QLabel *m_emptyLabel = nullptr;
-    QList<QPushButton*> m_dynamicButtons;
+    QList<QPushButton *> m_dynamicButtons;
 
     void clearDynamicButtons();
 };
 
-#endif // CHATLISTPAGE_H
+#endif

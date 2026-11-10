@@ -12,6 +12,12 @@
 #include <QTimer>
 #include <QDebug>
 #include <QSizePolicy>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QRandomGenerator>
+#include <QList>
 
 ChatDialog::ChatDialog(QWidget *parent)
     : QDialog(parent)
@@ -24,12 +30,21 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_backgroundLabel = new QLabel(this);
     m_backgroundLabel->setGeometry(0, 0, 480, 800);
 
-    m_backgroundLabel->setPixmap(
-        QPixmap(":/images/assets/images/reference/ref_chat_hermione_v1.png")
-            .scaled(480, 800,
-                    Qt::IgnoreAspectRatio,
-                    Qt::SmoothTransformation)
+    // 默认背景使用赫敏背景
+    QPixmap defaultBackground(
+        ":/images/assets/images/reference/ref_chat_hermione_v1.png"
         );
+
+    if (!defaultBackground.isNull()) {
+        m_backgroundLabel->setPixmap(
+            defaultBackground.scaled(
+                480,
+                800,
+                Qt::IgnoreAspectRatio,
+                Qt::SmoothTransformation
+                )
+            );
+    }
 
     m_backgroundLabel->setScaledContents(true);
 
@@ -57,15 +72,9 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setGeometry(24, 96, 432, 608);
 
-    // 允许内部控件根据滚动区域自动调整大小
     m_scrollArea->setWidgetResizable(true);
-
-    // 启用垂直滚动条
     m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-
-    // 不需要水平滚动条
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-
     m_scrollArea->setFrameShape(QFrame::NoFrame);
 
     m_scrollArea->setStyleSheet(
@@ -127,26 +136,32 @@ ChatDialog::ChatDialog(QWidget *parent)
 
     // ==================== 信号槽连接 ====================
 
-    // 返回按钮
-    connect(m_backButton, &QPushButton::clicked,
-            this, &ChatDialog::requestBack);
+    connect(
+        m_backButton,
+        &QPushButton::clicked,
+        this,
+        &ChatDialog::requestBack
+        );
 
-    // 发送按钮
     connect(m_sendButton, &QPushButton::clicked, this, [this]() {
 
         QString text = m_messageInput->text().trimmed();
 
-        if (text.isEmpty())
+        if (text.isEmpty()) {
             return;
+        }
 
         emit sendMessage(text);
 
         m_messageInput->clear();
     });
 
-    // 回车发送
-    connect(m_messageInput, &QLineEdit::returnPressed,
-            m_sendButton, &QPushButton::click);
+    connect(
+        m_messageInput,
+        &QLineEdit::returnPressed,
+        m_sendButton,
+        &QPushButton::click
+        );
 }
 
 
@@ -169,39 +184,115 @@ void ChatDialog::setCharacter(const QString &charId)
 
     // 重置聊天内容高度
     m_currentY = 10;
-
     m_contentWidget->setMinimumHeight(608);
 
-    // 默认使用角色 ID 作为名称
+    // 默认名称和开场白
     QString characterName = charId;
     QString greeting = "你好，很高兴见到你。";
 
-    // 根据角色 ID 设置对应的名称和开场白
-    if (charId == "harry") {
-        characterName = "哈利";
-        greeting = "你好！最近怎么样？";
-    } else if (charId == "hermione") {
-        characterName = "赫敏";
-        greeting = "你好！有什么事情想和我讨论吗？";
-    } else if (charId == "ron") {
-        characterName = "罗恩";
-        greeting = "嘿！最近有什么新鲜事吗？";
-    } else if (charId == "draco") {
-        characterName = "德拉科";
-        greeting = "有什么事？";
-    } else if (charId == "hagrid") {
-        characterName = "海格";
-        greeting = "很高兴见到你，小家伙。";
-    } else if (charId == "house_friend") {
-        characterName = "学院伙伴";
-        greeting = "终于见到同院的朋友了，今天过得怎么样？";
+    // ==================== 读取角色 JSON ====================
+
+    QFile file(":/assets/data/characters.json");
+
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+
+        QJsonParseError parseError;
+        QJsonDocument document =
+            QJsonDocument::fromJson(file.readAll(), &parseError);
+
+        file.close();
+
+        if (parseError.error == QJsonParseError::NoError
+            && document.isObject()) {
+
+            QJsonArray characters =
+                document.object().value("characters").toArray();
+
+            for (const QJsonValue &value : characters) {
+
+                if (!value.isObject()) {
+                    continue;
+                }
+
+                QJsonObject character = value.toObject();
+
+                if (character.value("id").toString() != charId) {
+                    continue;
+                }
+
+                // 读取角色名称
+                QString jsonName =
+                    character.value("name").toString();
+
+                if (!jsonName.isEmpty()) {
+                    characterName = jsonName;
+                }
+
+                // 从 openers 中随机选择一句开场白
+                QJsonArray openers =
+                    character.value("openers").toArray();
+
+                if (!openers.isEmpty()) {
+
+                    int randomIndex =
+                        QRandomGenerator::global()->bounded(
+                            openers.size()
+                            );
+
+                    QString randomGreeting =
+                        openers.at(randomIndex).toString();
+
+                    if (!randomGreeting.isEmpty()) {
+                        greeting = randomGreeting;
+                    }
+                }
+
+                break;
+            }
+
+        } else {
+            qDebug() << "characters.json 解析失败："
+                     << parseError.errorString();
+        }
+
+    } else {
+        qDebug() << "无法打开 characters.json";
     }
 
-    qDebug() << "加载聊天角色：" << characterName << " ID:" << m_currentCharId;
+    // ==================== 更换角色背景图片 ====================
+
+    QString backgroundPath =
+        QString(":/images/assets/images/reference/ref_chat_%1_v1.png")
+            .arg(charId);
+
+    QPixmap characterBackground(backgroundPath);
+
+    // 只有成功加载新背景时才替换
+    // 如果失败，保留构造函数中设置的默认背景
+    if (!characterBackground.isNull()) {
+
+        m_backgroundLabel->setPixmap(
+            characterBackground.scaled(
+                480,
+                800,
+                Qt::IgnoreAspectRatio,
+                Qt::SmoothTransformation
+                )
+            );
+
+    } else {
+        qDebug() << "角色背景图片加载失败：" << backgroundPath;
+    }
+
+    qDebug() << "加载聊天角色："
+             << characterName
+             << "ID:"
+             << m_currentCharId;
 
     // 插入当前角色的第一条消息
     appendMessage(characterName, greeting);
 }
+
 
 // ==================== 获取当前聊天角色 ID ====================
 
@@ -213,10 +304,14 @@ QString ChatDialog::getCurrentCharId() const
 
 // ==================== 追加聊天消息 ====================
 
-void ChatDialog::appendMessage(const QString &sender, const QString &text)
+void ChatDialog::appendMessage(
+    const QString &sender,
+    const QString &text
+    )
 {
-    if (!m_contentWidget || !m_scrollArea)
+    if (!m_contentWidget || !m_scrollArea) {
         return;
+    }
 
     QLabel *messageLabel = new QLabel(m_contentWidget);
 
@@ -226,7 +321,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     messageLabel->setWordWrap(true);
     messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 
-    // 气泡宽度适当限制，避免占满整行
+    // 气泡宽度
     const int bubbleWidth = 360;
 
     messageLabel->setFixedWidth(bubbleWidth);
@@ -248,7 +343,8 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
         messageText
         );
 
-    const int bubbleHeight = qMax(60, textRect.height() + 28);
+    const int bubbleHeight =
+        qMax(60, textRect.height() + 28);
 
     messageLabel->setFixedHeight(bubbleHeight);
 
@@ -296,15 +392,17 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     m_currentY += bubbleHeight + 12;
 
     // 更新聊天内容区域高度
-    const int contentHeight = qMax(608, m_currentY + 10);
+    const int contentHeight =
+        qMax(608, m_currentY + 10);
 
     m_contentWidget->setMinimumHeight(contentHeight);
 
-    // 延迟到下一轮事件循环再滚动，确保滚动区域已经完成尺寸更新
+    // 延迟到下一轮事件循环再滚动
     QTimer::singleShot(0, this, [this]() {
 
-        if (!m_scrollArea)
+        if (!m_scrollArea) {
             return;
+        }
 
         QScrollBar *scrollBar =
             m_scrollArea->verticalScrollBar();
