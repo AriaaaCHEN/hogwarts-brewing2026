@@ -34,7 +34,7 @@ BrewingPage::BrewingPage(QWidget *parent)
     bgLabel->setGeometry(0, 0, 1280, 720);
 
     // 注意：这里的路径是根据你截图里的 qrc 结构推导出的绝对路径
-    QPixmap bgPix(":/assets/images/reference/ref_brewing_v1.png");
+    QPixmap bgPix(":/assets/images/backgrounds/bg_brewing_main.png");
     if (!bgPix.isNull()) {
         bgPix = bgPix.scaled(1280, 720, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
         int x = (bgPix.width() - 1280) / 2;
@@ -87,10 +87,10 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     for (int i = 0; i < 3; ++i) {
         navBtns[i] = new QPushButton(navNames[i], this);
-        navBtns[i]->setGeometry(1200, 20 + i * 65, 50, 50);
+        navBtns[i]->setGeometry(1170, 20 + i * 60 + (i == 2 ? 10 : 0), 100, 40);
         navBtns[i]->setStyleSheet(
             "QPushButton { background-color: transparent; color: #4A2E15; "
-            "border: 2px solid #8B4513; border-radius: 25px; "
+            "border: 2px solid #8B4513; border-radius: 8px; "
             "font-size: 12px; font-weight: bold; }"
             "QPushButton:hover { background-color: rgba(139, 69, 19, 50); }"
             );
@@ -123,15 +123,15 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     const int matCount = materialNames.size();
     const int matW = 110;
-    const int matH = 80;
-    const int matGap = 15;
+    const int matH = 120;
+    const int matGap = 20;
     const int totalMatWidth = matCount * matW + (matCount - 1) * matGap;
-    const int matStartX = (1280 - totalMatWidth) / 2;
+    const int matStartX = (1280 - totalMatWidth) / 2 - 30;
 
     // 原料按钮
     for (int i = 0; i < matCount; ++i) {
         QPushButton *btn = new QPushButton(materialNames[i], this);
-        btn->setGeometry(matStartX + i * (matW + matGap), 110, matW, matH);
+        btn->setGeometry(matStartX + i * (matW + matGap), 70, matW, matH);
         // 加了半透明白底防止背景太花看不清字
         btn->setStyleSheet(
             "QPushButton { background-color: rgba(245, 235, 210, 150); "
@@ -148,16 +148,21 @@ BrewingPage::BrewingPage(QWidget *parent)
     }
 
     // 四个操作槽
-    const int slotW = 150;
+    const int slotW = 100;
     const int slotH = 100;
-    const int slotGap = 40;
+    const int slotGap = 50;
     const int totalSlotWidth = SLOT_COUNT * slotW + (SLOT_COUNT - 1) * slotGap;
-    const int slotStartX = (1280 - totalSlotWidth) / 2;
-    const int slotY = 250;
+    const int slotStartX = (1280 - totalSlotWidth) / 2 + 32;
+    const int slotY = 230;
 
     for (int i = 0; i < SLOT_COUNT; ++i) {
         slotBtns[i] = new QPushButton(this);
-        slotBtns[i]->setGeometry(slotStartX + i * (slotW + slotGap), slotY, slotW, slotH);
+        const int slotX = slotStartX + i * (slotW + slotGap)
+                          - (i == 0 ? 4 : 0)
+                          - (i > 0 ? 20 : 0)
+                          - (i >= 2 ? (i - 1) * 9 : 0);
+        const int doseControlY = slotY + slotH + 11;
+        slotBtns[i]->setGeometry(slotX, slotY, slotW, slotH);
         slotBtns[i]->setFont(QFont("Microsoft YaHei", 14));
 
         connect(slotBtns[i], &QPushButton::clicked, this, [this, i]() {
@@ -190,7 +195,7 @@ BrewingPage::BrewingPage(QWidget *parent)
         });
 
         minusBtn[i] = new QPushButton("-", this);
-        minusBtn[i]->setGeometry(slotStartX + i * (slotW + slotGap), slotY + slotH + 10, 40, 40);
+        minusBtn[i]->setGeometry(slotX + 2, doseControlY, 30, 32);
         minusBtn[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
         connect(minusBtn[i], &QPushButton::clicked, this, [this, i]() {
             selectedSlotIndex = i;
@@ -198,12 +203,12 @@ BrewingPage::BrewingPage(QWidget *parent)
         });
 
         doseLabel[i] = new QLabel("0", this);
-        doseLabel[i]->setGeometry(slotStartX + i * (slotW + slotGap) + 45, slotY + slotH + 10, 60, 40);
+        doseLabel[i]->setGeometry(slotX + 34, doseControlY, 32, 32);
         doseLabel[i]->setAlignment(Qt::AlignCenter);
         doseLabel[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
 
         plusBtn[i] = new QPushButton("+", this);
-        plusBtn[i]->setGeometry(slotStartX + i * (slotW + slotGap) + 110, slotY + slotH + 10, 40, 40);
+        plusBtn[i]->setGeometry(slotX + 68, doseControlY, 30, 32);
         plusBtn[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
         connect(plusBtn[i], &QPushButton::clicked, this, [this, i]() {
             selectedSlotIndex = i;
@@ -229,11 +234,11 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     // 搅拌按钮
     stirBtn = new QPushButton("搅拌", this);
-    stirBtn->setGeometry(310, 520, 120, 120);
+    stirBtn->setGeometry(355, 495, 100, 100);
     stirBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
     stirBtn->setStyleSheet(
         "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
-        "border: 4px solid #8B4513; border-radius: 60px; }"
+        "border: 4px solid #8B4513; border-radius: 50px; }"
         "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
         "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
         );
@@ -241,11 +246,11 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     // 开始熬制按钮
     startBrewBtn = new QPushButton("开始\n熬制", this);
-    startBrewBtn->setGeometry(150, 520, 120, 120);
+    startBrewBtn->setGeometry(185, 475, 140, 140);
     startBrewBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
     startBrewBtn->setStyleSheet(
         "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
-        "border: 4px solid #8B4513; border-radius: 60px; }"
+        "border: 4px solid #8B4513; border-radius: 70px; }"
         "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
         "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
         );
@@ -253,7 +258,14 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     // 重置按钮
     resetBtn = new QPushButton(QStringLiteral("重置"), this);
-    resetBtn->setGeometry(470, 520, 120, 120);
+    resetBtn->setGeometry(450, 540, 80, 80);
+    resetBtn->setFont(QFont("Microsoft YaHei", 14, QFont::Bold));
+    resetBtn->setStyleSheet(
+        "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
+        "border: 3px solid #8B4513; border-radius: 40px; }"
+        "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
+        "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
+        );
     connect(resetBtn, &QPushButton::clicked, this, &BrewingPage::onResetClicked);
 
     // 进度条
@@ -936,12 +948,12 @@ void BrewingPage::updateSlotHighlight()
         if (i == selectedSlotIndex) {
             slotBtns[i]->setStyleSheet(
                 "QPushButton { background-color: rgba(210, 180, 140, 150); "
-                "color: #5C3317; border: 2px solid #8B4513; border-radius: 8px; }"
+                "color: #5C3317; border: 2px solid #8B4513; border-radius: 50px; }"
                 );
         } else {
             slotBtns[i]->setStyleSheet(
                 "QPushButton { background-color: rgba(245, 235, 210, 150); color: #5C3317; "
-                "border: 1px dashed #8B4513; border-radius: 8px; }"
+                "border: 1px dashed #8B4513; border-radius: 50px; }"
                 "QPushButton:hover { background-color: rgba(210, 180, 140, 200); }"
                 );
         }
