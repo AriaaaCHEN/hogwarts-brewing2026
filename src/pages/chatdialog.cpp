@@ -1,5 +1,4 @@
 #include "chatdialog.h"
-
 #include <QLabel>
 #include <QPushButton>
 #include <QScrollArea>
@@ -22,26 +21,20 @@
 ChatDialog::ChatDialog(QWidget *parent)
     : QDialog(parent)
 {
-    // 1. 去掉系统标题栏，设为透明背景
-    setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
-    setAttribute(Qt::WA_TranslucentBackground);
+    // 恢复系统自带的标题栏和关闭按钮
+    setWindowTitle("聊天详情");
     setFixedSize(480, 800);
 
     // ==================== 背景图片 ====================
-
     m_backgroundLabel = new QLabel(this);
     m_backgroundLabel->setGeometry(0, 0, 480, 800);
-
-    QPixmap defaultBackground(":/assets/images/reference/ref_chat_hermione_v1.png");
+    QPixmap defaultBackground(":/assets/images/chat/bg_chat_hermione.png");
     if (!defaultBackground.isNull()) {
-        m_backgroundLabel->setPixmap(
-            defaultBackground.scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-            );
+        m_backgroundLabel->setPixmap(defaultBackground.scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
     }
     m_backgroundLabel->setScaledContents(true);
 
     // ==================== 返回按钮 ====================
-
     m_backButton = new QPushButton("返回", this);
     m_backButton->setGeometry(16, 16, 40, 40);
     m_backButton->setStyleSheet(
@@ -52,7 +45,6 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_backButton->setDefault(false);
 
     // ==================== 聊天记录滚动区域 ====================
-
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setGeometry(24, 96, 432, 608);
     m_scrollArea->setWidgetResizable(true);
@@ -64,15 +56,12 @@ ChatDialog::ChatDialog(QWidget *parent)
         "QScrollArea > QWidget > QWidget { background: transparent; }"
         );
 
-    // ==================== 聊天内容区域 ====================
-
     m_contentWidget = new QWidget();
     m_contentWidget->setStyleSheet("background: transparent;");
     m_contentWidget->setMinimumHeight(608);
     m_scrollArea->setWidget(m_contentWidget);
 
     // ==================== 输入框 ====================
-
     m_messageInput = new QLineEdit(this);
     m_messageInput->setGeometry(40, 728, 320, 36);
     m_messageInput->setPlaceholderText("输入消息...");
@@ -81,7 +70,6 @@ ChatDialog::ChatDialog(QWidget *parent)
         );
 
     // ==================== 发送按钮 ====================
-
     m_sendButton = new QPushButton("发送", this);
     m_sendButton->setGeometry(384, 724, 40, 40);
     m_sendButton->setStyleSheet(
@@ -92,7 +80,6 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_sendButton->setDefault(false);
 
     // ==================== 信号槽连接 ====================
-
     connect(m_backButton, &QPushButton::clicked, this, &ChatDialog::requestBack);
 
     connect(m_sendButton, &QPushButton::clicked, this, [this]() {
@@ -106,43 +93,24 @@ ChatDialog::ChatDialog(QWidget *parent)
 }
 
 // ==================== 设置当前聊天角色 ====================
-
 void ChatDialog::setCharacter(const QString &charId)
 {
     m_currentCharId = charId;
 
-    // 清空之前的聊天记录
-    const QList<QLabel *> oldMessages =
-        m_contentWidget->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly);
-    for (QLabel *label : oldMessages) {
-        delete label;
-    }
+    const QList<QLabel *> oldMessages = m_contentWidget->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QLabel *label : oldMessages) { delete label; }
 
-    // 重置聊天内容高度
     m_currentY = 10;
     m_contentWidget->setMinimumHeight(608);
 
-    // ==================== 名字与开场白兜底 ====================
-    // 默认值，如果 JSON 里没配，就用这里的
     QString characterName = charId;
     QString greeting = "你好，很高兴见到你。";
 
-    if (charId == "harry") {
-        characterName = "哈利";
-        greeting = "你好！最近怎么样？";
-    } else if (charId == "hermione") {
-        characterName = "赫敏";
-        greeting = "你好！有什么事情想和我讨论吗？";
-    } else if (charId == "ron") {
-        characterName = "罗恩";
-        greeting = "嘿！最近有什么新鲜事吗？";
-    } else if (charId == "draco") {
-        characterName = "马尔福";
-        greeting = "有什么事？";
-    }
+    if (charId == "harry") { characterName = "哈利"; greeting = "你好！最近怎么样？"; }
+    else if (charId == "hermione") { characterName = "赫敏"; greeting = "你好！有什么事情想和我讨论吗？"; }
+    else if (charId == "ron") { characterName = "罗恩"; greeting = "嘿！最近有什么新鲜事吗？"; }
+    else if (charId == "draco") { characterName = "马尔福"; greeting = "有什么事？"; }
 
-    // ==================== 尝试读取 JSON 覆盖 ====================
-    // 目前只有赫敏有 JSON 数据，读取成功就会覆盖上面的兜底
     QFile file(":/assets/data/characters.json");
     if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         QJsonParseError parseError;
@@ -156,40 +124,29 @@ void ChatDialog::setCharacter(const QString &charId)
                 QJsonObject character = value.toObject();
                 if (character.value("id").toString() != charId) continue;
 
-                // 读取角色名称
                 QString jsonName = character.value("name").toString();
-                if (!jsonName.isEmpty()) {
-                    characterName = jsonName;
-                }
+                if (!jsonName.isEmpty()) { characterName = jsonName; }
 
-                // 从 openers 中随机选择一句开场白
                 QJsonArray openers = character.value("openers").toArray();
                 if (!openers.isEmpty()) {
                     int randomIndex = QRandomGenerator::global()->bounded(openers.size());
                     QString randomGreeting = openers.at(randomIndex).toString();
-                    if (!randomGreeting.isEmpty()) {
-                        greeting = randomGreeting;
-                    }
+                    if (!randomGreeting.isEmpty()) { greeting = randomGreeting; }
                 }
                 break;
             }
         }
     }
 
-    // ==================== 更换角色背景图片 ====================
-    QString backgroundPath = QString(":/assets/images/reference/ref_chat_%1_v1.png").arg(charId);
+    QString backgroundPath = QString(":/assets/images/chat/bg_chat_%1.png").arg(charId);
     QPixmap characterBackground(backgroundPath);
 
     if (!characterBackground.isNull()) {
-        m_backgroundLabel->setPixmap(
-            characterBackground.scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-            );
+        m_backgroundLabel->setPixmap(characterBackground.scaled(480, 800, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
     } else {
-        // 如果找不到背景图，用默认赫敏背景兜底（或者你可以给个纯色）
         qDebug() << "角色背景图片加载失败，使用默认背景：" << backgroundPath;
     }
 
-    // 插入当前角色的第一条消息
     appendMessage(characterName, greeting);
 }
 
@@ -199,14 +156,12 @@ QString ChatDialog::getCurrentCharId() const
 }
 
 // ==================== 追加聊天消息 ====================
-
 void ChatDialog::appendMessage(const QString &sender, const QString &text)
 {
     if (!m_contentWidget || !m_scrollArea) return;
 
     QLabel *messageLabel = new QLabel(m_contentWidget);
     const QString messageText = sender + "：\n" + text;
-
     messageLabel->setText(messageText);
     messageLabel->setWordWrap(true);
     messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -229,9 +184,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     }
 
     int messageX = 8;
-    if (sender == "我") {
-        messageX = 432 - bubbleWidth - 8;
-    }
+    if (sender == "我") { messageX = 432 - bubbleWidth - 8; }
 
     messageLabel->setGeometry(messageX, m_currentY, bubbleWidth, bubbleHeight);
     messageLabel->show();
@@ -243,8 +196,6 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     QTimer::singleShot(0, this, [this]() {
         if (!m_scrollArea) return;
         QScrollBar *scrollBar = m_scrollArea->verticalScrollBar();
-        if (scrollBar) {
-            scrollBar->setValue(scrollBar->maximum());
-        }
+        if (scrollBar) { scrollBar->setValue(scrollBar->maximum()); }
     });
 }

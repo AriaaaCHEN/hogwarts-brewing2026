@@ -1,11 +1,8 @@
 <RCC>
     <qresource prefix="/">
-        <!-- Structured data files -->
         <file>assets/data/recipes.json</file>
         <file>assets/data/story.json</file>
         <file>assets/data/characters.json</file>
-
-        <!-- Canonical page backgrounds -->
         <file>assets/images/backgrounds/bg_home_title.png</file>
         <file>assets/images/backgrounds/bg_game_introduction.png</file>
         <file>assets/images/backgrounds/bg_sorting_hat_dialog.png</file>
@@ -14,19 +11,13 @@
         <file>assets/images/backgrounds/bg_story_scene_01.png</file>
         <file>assets/images/backgrounds/bg_story_scene_02.png</file>
         <file>assets/images/backgrounds/bg_brewing_main.png</file>
-
-        <!-- Dialog backgrounds -->
         <file>assets/images/dialogs/dialog_menu_bg.png</file>
         <file>assets/images/dialogs/dialog_task_bg.png</file>
-
-        <!-- Chat screens -->
         <file>assets/images/chat/bg_chat_list_phone.png</file>
         <file>assets/images/chat/bg_chat_harry.png</file>
         <file>assets/images/chat/bg_chat_hermione.png</file>
         <file>assets/images/chat/bg_chat_ron.png</file>
         <file>assets/images/chat/bg_chat_draco.png</file>
-
-        <!-- Seven ingredient icons -->
         <file>assets/images/ingredients/ingredient_daffodil_root_powder.png</file>
         <file>assets/images/ingredients/ingredient_firefly_powder.png</file>
         <file>assets/images/ingredients/ingredient_mugwort.png</file>
@@ -34,28 +25,17 @@
         <file>assets/images/ingredients/ingredient_porcupine_quills.png</file>
         <file>assets/images/ingredients/ingredient_snake_fang.png</file>
         <file>assets/images/ingredients/ingredient_worm.png</file>
-
-        <!-- Five potion images -->
         <file>assets/images/potions/potion_calming_draught.png</file>
         <file>assets/images/potions/potion_cure_for_boils.png</file>
         <file>assets/images/potions/potion_failed.png</file>
         <file>assets/images/potions/potion_forgetfulness.png</file>
         <file>assets/images/potions/potion_shrinking_solution.png</file>
-
-        <!-- Source effects: RGB originals, not transparent overlays -->
-        <file>assets/images/effects/source/effect_success_sparkle_source.png</file>
-        <file>assets/images/effects/source/effect_failure_smoke_source.png</file>
-        <file>assets/images/effects/source/effect_magic_sparkle_source.png</file>
-
-        <!-- Design references and concept images -->
         <file>assets/images/reference/ref_sorting_hat_dialog_with_text.png</file>
         <file>assets/images/reference/ref_sorting_result_with_text.png</file>
         <file>assets/images/reference/ref_sorting_result_legacy.png</file>
         <file>assets/images/reference/ref_menu_with_buttons.png</file>
         <file>assets/images/reference/ref_sorting_hall_concept.png</file>
         <file>assets/images/reference/ref_sorting_test_concept.png</file>
-
-        <!-- Legacy URI aliases: preserve existing C++ resource paths during migration -->
         <file alias="assets/images/reference/ref_title_v1.png">assets/images/backgrounds/bg_home_title.png</file>
         <file alias="assets/images/reference/ref_introduction_v1.png">assets/images/backgrounds/bg_game_introduction.png</file>
         <file alias="images/assets/images/reference/ref_introduction_v1.png">assets/images/backgrounds/bg_game_introduction.png</file>
