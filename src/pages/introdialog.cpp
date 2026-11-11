@@ -72,60 +72,38 @@ IntroDialog::IntroDialog(QWidget *parent)
     // 窗口属性
     setWindowTitle("游戏简介");
     setFixedSize(1280, 720);
-
-    setWindowFlags(
-        Qt::Dialog | Qt::FramelessWindowHint
-        );
-
+    setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
     setModal(true);
 
     // 屏幕居中
     QScreen *screen = QGuiApplication::primaryScreen();
-
     if (screen) {
         QRect screenRect = screen->availableGeometry();
-
-        move(
-            screenRect.center().x() - width() / 2,
-            screenRect.center().y() - height() / 2
-            );
+        move(screenRect.center().x() - width() / 2, screenRect.center().y() - height() / 2);
     }
 
-    // ================= 半透明遮罩 =================
-
+    // 半透明遮罩
     QWidget *maskWidget = new QWidget(this);
     maskWidget->setGeometry(0, 0, 1280, 720);
+    maskWidget->setStyleSheet("background-color: rgba(0, 0, 0, 153);");
 
-    maskWidget->setStyleSheet(
-        "background-color: rgba(0, 0, 0, 153);"
-        );
-
-    // ================= 中央背景面板 =================
-
+    // 中央背景面板 (尺寸 900x580)
     IntroBackgroundPanel *panel = new IntroBackgroundPanel(this);
     panel->setGeometry(190, 70, 900, 580);
 
-    // ================= 标题 =================
-
-    titleLabel = new QLabel("游戏简介", panel);
-    titleLabel->setGeometry(60, 40, 780, 60);
-
-    QFont titleFont("Microsoft YaHei", 26, QFont::Bold);
-    titleLabel->setFont(titleFont);
-    titleLabel->setAlignment(Qt::AlignCenter);
-
-    titleLabel->setStyleSheet(
-        "color: #3B2B1F;"
-        "background: transparent;"
-        );
+    // ==========================================
+    // 删除了自带的“游戏简介” QLabel 标题（因为原图顶部已经有了）
+    // ==========================================
 
     // ================= 正文 =================
-
     textEdit = new QTextEdit(panel);
-    textEdit->setGeometry(60, 120, 780, 380);
+    
+    // 【核心调整】把文字框缩小并往下挪，躲开顶部的美术字和底部的美术框
+    // 坐标：x=120, y=120, 宽=660, 高=360
+    textEdit->setGeometry(120, 180, 720, 250);
+    
     textEdit->setReadOnly(true);
-
     textEdit->setFrameShape(QFrame::NoFrame);
     textEdit->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     textEdit->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -133,11 +111,12 @@ IntroDialog::IntroDialog(QWidget *parent)
     QFont contentFont("Microsoft YaHei", 16);
     textEdit->setFont(contentFont);
 
+    // 让文字背景透明，直接显示原图的羊皮纸质感
     textEdit->setStyleSheet(
         "QTextEdit {"
         "    background: transparent;"
         "    border: none;"
-        "    color: #3B2B1F;"
+        "    color: #3B2B1F;" // 深棕色文字
         "    padding: 5px;"
         "}"
         "QScrollBar:vertical {"
@@ -154,9 +133,10 @@ IntroDialog::IntroDialog(QWidget *parent)
         "}"
         );
 
+    // 文字内容（稍微精简了一下排版）
     textEdit->setPlainText(
         "一、世界观与目标\n"
-        "《霍格沃茨：魔药试炼》讲述了一名刚入学的一年级新生 "
+        "《霍格沃茨：魔药试炼》讲述了一名刚入学的一年级新生"
         "在霍格沃茨魔法学校学习魔药制作的故事。分院之后，"
         "海格将带你第一次进入魔药教室。你需要完成不同的魔药任务，"
         "逐渐掌握魔药制作技巧，结识新的朋友，度过属于自己的一年级。\n\n"
@@ -173,36 +153,26 @@ IntroDialog::IntroDialog(QWidget *parent)
         );
 
     // ================= 关闭按钮 =================
+    // 【核心调整】把按钮改成完全透明，移动到原图右下角“关闭”文字的上面
+    // 面板宽 900，高 580。原图关闭按钮大概在 x=780, y=520 的位置
+    closeBtn = new QPushButton(panel);
+    closeBtn->setGeometry(790, 500, 120, 45); // 悬浮在原图的关闭框上
+    closeBtn->setCursor(Qt::PointingHandCursor);
 
-    closeBtn = new QPushButton("关闭", panel);
-    closeBtn->setGeometry(400, 450, 100, 44);
-
+    // 透明样式，鼠标悬停时有微光提示
     closeBtn->setStyleSheet(
         "QPushButton {"
-        "    background-color: #1B4D3E;"
-        "    color: white;"
-        "    font-size: 16px;"
+        "    background-color: transparent;"
         "    border: none;"
-        "    border-radius: 5px;"
         "}"
         "QPushButton:hover {"
-        "    background-color: #286B55;"
+        "    background-color: rgba(255, 255, 255, 50);"
+        "    border-radius: 10px;"
         "}"
-        "QPushButton:pressed {"
-        "    background-color: #12382D;"
-        "}"
-        );
+    );
 
-    connect(
-        closeBtn,
-        &QPushButton::clicked,
-        this,
-        &QDialog::accept
-        );
+    connect(closeBtn, &QPushButton::clicked, this, &QDialog::accept);
 }
-
-
-// ================= ESC 关闭弹窗 =================
 
 void IntroDialog::keyPressEvent(QKeyEvent *event)
 {
@@ -210,6 +180,5 @@ void IntroDialog::keyPressEvent(QKeyEvent *event)
         accept();
         return;
     }
-
     QDialog::keyPressEvent(event);
 }
