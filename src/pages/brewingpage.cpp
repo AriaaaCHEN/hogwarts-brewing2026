@@ -12,7 +12,7 @@
 #include <QShowEvent>
 #include <QtGlobal>
 #include <algorithm>
-#include <QPixmap> // 引入背景图所需
+#include <QPixmap>
 
 // ==================== 1. 构造函数 ====================
 
@@ -33,7 +33,6 @@ BrewingPage::BrewingPage(QWidget *parent)
     bgLabel = new QLabel(this);
     bgLabel->setGeometry(0, 0, 1280, 720);
 
-    // 注意：这里的路径是根据你截图里的 qrc 结构推导出的绝对路径
     QPixmap bgPix(":/assets/images/backgrounds/bg_brewing_main.png");
     if (!bgPix.isNull()) {
         bgPix = bgPix.scaled(1280, 720, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
@@ -55,15 +54,6 @@ BrewingPage::BrewingPage(QWidget *parent)
     topInfoLabel->setFont(QFont("Microsoft YaHei", 16, QFont::Bold));
     topInfoLabel->setStyleSheet(
         "QLabel { background-color: transparent; color: #4A2E15; border: none; }"
-        );
-
-    // 当前任务星级显示
-    starLabel = new QLabel(this);
-    starLabel->setGeometry(1040, 15, 140, 45);
-    starLabel->setAlignment(Qt::AlignCenter);
-    starLabel->setFont(QFont("Microsoft YaHei", 22, QFont::Bold));
-    starLabel->setStyleSheet(
-        "QLabel { background-color: transparent; color: #C58B18; border: none; }"
         );
 
     // 搅拌次数提示
@@ -132,7 +122,6 @@ BrewingPage::BrewingPage(QWidget *parent)
     for (int i = 0; i < matCount; ++i) {
         QPushButton *btn = new QPushButton(materialNames[i], this);
         btn->setGeometry(matStartX + i * (matW + matGap), 70, matW, matH);
-        // 加了半透明白底防止背景太花看不清字
         btn->setStyleSheet(
             "QPushButton { background-color: rgba(245, 235, 210, 150); "
             "border: 2px dashed #8B4513; border-radius: 10px; "
@@ -302,7 +291,6 @@ void BrewingPage::setupTask(int taskId)
     ++stirHintGeneration;
     if (stirHintLabel) stirHintLabel->hide();
 
-    currentTaskStars = qBound(0, GameData::instance().save().currentTaskStars, 3);
     if (brewTimer) brewTimer->stop();
 
     isBrewing = false;
@@ -331,7 +319,6 @@ void BrewingPage::setupTask(int taskId)
 
     setOperationEnabled(true);
     updateTaskProgressLabel();
-    updateStarDisplay();
 
     if (isTaskComplete()) {
         if (topInfoLabel) topInfoLabel->setText(QString("%1：所有药水目标均已完成！").arg(task.name));
@@ -344,7 +331,7 @@ void BrewingPage::setupTask(int taskId)
         }
         clearSlots();
         setOperationEnabled(false);
-        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId, currentTaskStars); });
+        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId, 0); }); // 传0代替星级
         return;
     }
     updateSlotHighlight();
@@ -606,13 +593,7 @@ void BrewingPage::onBrewTimerTimeout()
     const bool success = checkRecipe(recipeId);
     bool saveFailed = false;
 
-    if (!success) {
-        if (currentTaskStars > 0) --currentTaskStars;
-        currentTaskStars = qBound(0, currentTaskStars, 3);
-        GameData::instance().save().currentTaskStars = currentTaskStars;
-        updateStarDisplay();
-        if (!GameData::instance().saveToDisk()) saveFailed = true;
-    }
+    // 【已删除扣星逻辑】
 
     emit potionBrewed(recipeId, success);
 
@@ -683,7 +664,7 @@ void BrewingPage::onBrewTimerTimeout()
 
             clearSlots();
             setOperationEnabled(false);
-            emit taskFinished(currentTaskId, currentTaskStars);
+            emit taskFinished(currentTaskId, 0); // 传0代替星级
             return;
         }
 
@@ -1034,14 +1015,6 @@ bool BrewingPage::isTaskComplete() const
         if (recipeProgress.value(target.first, 0) < target.second) return false;
     }
     return true;
-}
-
-void BrewingPage::updateStarDisplay()
-{
-    if (!starLabel) return;
-    currentTaskStars = qBound(0, currentTaskStars, 3);
-    starLabel->setText(QString(currentTaskStars, QChar(0x2605)));
-    starLabel->setStyleSheet("QLabel { background-color: transparent; color: #C58B18; border: none; }");
 }
 
 void BrewingPage::updateTaskProgressLabel()
