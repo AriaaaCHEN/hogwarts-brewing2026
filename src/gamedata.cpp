@@ -45,7 +45,7 @@ void GameData::loadAll() {
     }
 
     QJsonObject rootObj = doc.object();
-    
+
     // 1. 解析 Recipes 并做字段级校验
     QJsonArray recipeArray = rootObj.value("recipes").toArray();
     for (const QJsonValue &value : recipeArray) {
@@ -72,11 +72,11 @@ void GameData::loadAll() {
             rule.slotIndex = ingObj.value("slotIndex").toInt();
             rule.minDose = ingObj.value("minDose").toInt();
             rule.maxDose = ingObj.value("maxDose").toInt();
-            
+
             if (rule.slotIndex < 0 || rule.slotIndex > 3 || rule.minDose > rule.maxDose || rule.id.isEmpty()) {
                 qWarning() << "校验失败：配方" << r.id << "的原料规则错误！";
             }
-            
+
             r.ingredients.append(rule);
         }
 
@@ -86,11 +86,11 @@ void GameData::loadAll() {
             StirStep step;
             step.afterSlot = stirObj.value("afterSlot").toInt();
             step.times = stirObj.value("times").toInt();
-            
+
             if (step.afterSlot < -1 || step.afterSlot > 3 || step.times < 1) {
                 qWarning() << "校验失败：配方" << r.id << "的搅拌规则错误！";
             }
-            
+
             r.stirSteps.append(step);
         }
         m_recipes.append(r);
@@ -103,13 +103,13 @@ void GameData::loadAll() {
         TaskDef t;
         t.taskId = obj.value("taskId").toInt();
         t.name = obj.value("name").toString();
-        
+
         QJsonArray targetArray = obj.value("targets").toArray();
         for (const QJsonValue &targetValue : targetArray) {
             QJsonObject targetObj = targetValue.toObject();
             QString recipeId = targetObj.value("recipe").toString();
             int count = targetObj.value("count").toInt();
-            
+
             bool found = false;
             for (const auto &r : m_recipes) {
                 if (r.id == recipeId) { found = true; break; }
@@ -131,13 +131,13 @@ void GameData::loadAll() {
 
 void GameData::resetSave() {
     m_save = SaveData();
-    
-    // 👇 新增：不仅清空内存，还要删掉磁盘上的 save.json
+
+    // 不仅清空内存，还要删掉磁盘上的 save.json
     QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
     if (QFile::exists(savePath)) {
         QFile::remove(savePath);
     }
-    
+
     qDebug() << "存档已彻底重置（含磁盘文件）";
 }
 
@@ -160,7 +160,7 @@ bool GameData::loadFromDisk() {
     }
 
     QJsonObject obj = doc.object();
-    
+
     // 校验 house
     QString house = obj.value("house").toString();
     if (house != "gryffindor" && house != "slytherin" && house != "ravenclaw" && house != "hufflepuff") {
@@ -170,8 +170,6 @@ bool GameData::loadFromDisk() {
 
     m_save.house = house;
     m_save.currentTask = obj.value("currentTask").toInt(0);
-    m_save.stars = qMax(0, obj.value("stars").toInt(0));
-    m_save.currentTaskStars = qMax(0, obj.value("currentTaskStars").toInt(3));
 
     m_save.unlockedChars.clear();
     for (const QJsonValue &c : obj.value("unlockedChars").toArray()) {
@@ -192,9 +190,7 @@ bool GameData::saveToDisk() {
     QJsonObject saveObj;
     saveObj["house"] = m_save.house;
     saveObj["currentTask"] = m_save.currentTask;
-    saveObj["stars"] = m_save.stars;
-    saveObj["currentTaskStars"] = m_save.currentTaskStars;
-    
+
     QJsonArray charArray;
     for (const QString &c : m_save.unlockedChars) charArray.append(c);
     saveObj["unlockedChars"] = charArray;
@@ -227,7 +223,7 @@ bool GameData::hasSave() {
     QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
     QFile file(savePath);
     if (!file.exists()) return false;
-    
+
     if (!file.open(QIODevice::ReadOnly)) return false;
     QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
     file.close();

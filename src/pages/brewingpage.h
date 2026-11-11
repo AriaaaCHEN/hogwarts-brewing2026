@@ -30,7 +30,7 @@ public slots:
 
 signals:
     void potionBrewed(const QString &recipeId, bool success);
-    void taskFinished(int taskId, int stars);
+    void taskFinished(int taskId, int stars); // 保留此信号以防 MainWindow 崩溃，但内部传 0
     void requestBack();
     void navMenuClicked();
     void navTaskClicked();
@@ -52,9 +52,8 @@ private slots:
 private:
     static constexpr int SLOT_COUNT = 4;
 
-    QLabel *bgLabel = nullptr; // 👈 背景图 QLabel
+    QLabel *bgLabel = nullptr; // 背景图 QLabel
     QLabel *topInfoLabel = nullptr;
-    QLabel *starLabel = nullptr;
     QLabel *stirHintLabel = nullptr;
     QLabel *resultImageLabel = nullptr; // 药水图展示位
     QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
@@ -76,7 +75,6 @@ private:
     QTimer *statusResetTimer = nullptr;
 
     int currentTaskId = 0;
-    int currentTaskStars = 3;
     QMap<QString, int> recipeProgress;
 
     QString slotMaterials[SLOT_COUNT];
@@ -96,7 +94,6 @@ private:
     void updateSlotDisplay(int slotIndex);
     void updateDoseColor(int slotIndex);
     void updateTaskProgressLabel();
-    void updateStarDisplay();
     void setOperationEnabled(bool enabled);
     void clearSlots();
     void clearSlotsAfter(int slotIndex);

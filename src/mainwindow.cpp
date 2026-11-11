@@ -1,4 +1,3 @@
-
 #include "mainwindow.h"
 
 #include <QApplication>
@@ -252,10 +251,9 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
 
     connect(m_brewingPage, &BrewingPage::taskFinished, this,
-            [this](int taskId, int stars) {
+            [this](int taskId, int /*stars*/) { // stars参数废弃，直接忽略
 
-                GameData::instance().save().stars += stars;
-                GameData::instance().save().currentTaskStars = 3;
+                // 已移除星级累加逻辑
 
                 if (taskId == 0) {
 
