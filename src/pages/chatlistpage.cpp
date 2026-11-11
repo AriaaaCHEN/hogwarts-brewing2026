@@ -58,9 +58,9 @@ void ChatListPage::refreshList()
         "}"
         "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }";
 
-    const int startY = 144;
-    const int buttonHeight = 96;
-    const int spacing = 24;
+    const int startY = 175;
+    const int buttonHeight = 117;
+    const int spacing = 8;
 
     for (int i = 0; i < charList.size(); ++i) {
         const CharInfo &info = charList.at(i);
