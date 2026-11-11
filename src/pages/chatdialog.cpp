@@ -155,6 +155,21 @@ QString ChatDialog::getCurrentCharId() const
     return m_currentCharId;
 }
 
+// ==================== 设置聊天加载状态 ====================
+void ChatDialog::setLoading(bool isLoading)
+{
+    if (isLoading) {
+        m_messageInput->setEnabled(false);
+        m_sendButton->setEnabled(false);
+        m_sendButton->setText("...");
+    }
+    else {
+        m_messageInput->setEnabled(true);
+        m_sendButton->setEnabled(true);
+        m_sendButton->setText("发送");
+    }
+}
+
 // ==================== 追加聊天消息 ====================
 void ChatDialog::appendMessage(const QString &sender, const QString &text)
 {
