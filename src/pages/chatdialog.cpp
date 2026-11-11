@@ -36,7 +36,7 @@ ChatDialog::ChatDialog(QWidget *parent)
 
     // ==================== 返回按钮 ====================
     m_backButton = new QPushButton("返回", this);
-    m_backButton->setGeometry(16, 16, 40, 40);
+    m_backButton->setGeometry(54, 33, 40, 40);
     m_backButton->setStyleSheet(
         "QPushButton { background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120); color: white; }"
         "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }"
@@ -63,7 +63,7 @@ ChatDialog::ChatDialog(QWidget *parent)
 
     // ==================== 输入框 ====================
     m_messageInput = new QLineEdit(this);
-    m_messageInput->setGeometry(40, 728, 320, 36);
+    m_messageInput->setGeometry(88, 738, 275, 36);
     m_messageInput->setPlaceholderText("输入消息...");
     m_messageInput->setStyleSheet(
         "QLineEdit { background-color: rgba(255, 255, 255, 210); border: 1px solid rgba(100, 100, 100, 150); border-radius: 5px; padding-left: 8px; color: black; }"
@@ -71,7 +71,7 @@ ChatDialog::ChatDialog(QWidget *parent)
 
     // ==================== 发送按钮 ====================
     m_sendButton = new QPushButton("发送", this);
-    m_sendButton->setGeometry(384, 724, 40, 40);
+    m_sendButton->setGeometry(399, 737, 35, 40);
     m_sendButton->setStyleSheet(
         "QPushButton { background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120); color: white; }"
         "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }"
