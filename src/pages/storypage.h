@@ -4,6 +4,9 @@
 #include <QWidget>
 #include <QLabel>
 #include <QPushButton>
+#include <QStringList>
+
+class StoryBackground; // 前置声明
 
 class StoryPage : public QWidget {
     Q_OBJECT
@@ -15,9 +18,14 @@ signals:
     void continueClicked();
 
 private:
-    QLabel *m_speakerLabel;
-    QLabel *m_textLabel;
-    QPushButton *m_continueBtn;
+    QLabel *m_speakerLabel = nullptr;
+    QLabel *m_textLabel = nullptr;
+    QPushButton *m_continueBtn = nullptr;
+    StoryBackground *m_bgWidget = nullptr;
+    
+    QString m_currentNodeId;
+    QStringList m_currentLines;
+    int m_currentLineIndex = 0; 
 };
 
 #endif // STORYPAGE_H

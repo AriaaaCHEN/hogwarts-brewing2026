@@ -1,3 +1,4 @@
+
 #ifndef CHATDIALOG_H
 #define CHATDIALOG_H
 
@@ -26,9 +27,12 @@ public:
     // 追加一条聊天消息
     void appendMessage(const QString &sender, const QString &text);
 
+    // 设置聊天请求加载状态
+    void setLoading(bool isLoading);
+
 signals:
     void requestBack();
-    void sendMessage(const QString& text);
+    void sendMessage(const QString &text);
 
 private:
     QLabel *m_backgroundLabel;

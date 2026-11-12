@@ -37,13 +37,9 @@ struct SaveData {
     QString house;
     int currentTask = 0;
     QList<QString> unlockedChars;
-    int stars = 0;
-    
+
     // 记录单瓶进度
-    QMap<QString, int> bottleProgress; 
-    
-    // 👇 新增：B要求的当前任务星级（初始为3）
-    int currentTaskStars = 3; 
+    QMap<QString, int> bottleProgress;
 };
 
 class GameData {
@@ -59,8 +55,8 @@ public:
     bool loadFromDisk();
     bool saveToDisk(); // 改为 bool
     bool hasSave();
-    
-    void resetSave(); // 👇 新增：彻底重置存档方法
+
+    void resetSave(); // 👇 彻底重置存档方法
 
 private:
     GameData() = default;

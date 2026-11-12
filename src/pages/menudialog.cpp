@@ -1,92 +1,62 @@
 #include "menudialog.h"
-
 #include <QFont>
+#include <QLabel>
+#include <QPushButton>
 
 MenuDialog::MenuDialog(QWidget *parent)
-    : QDialog(parent),
-    m_titleLabel(nullptr),
-    m_saveButton(nullptr),
-    m_settingsButton(nullptr),
-    m_resumeButton(nullptr),
-    m_exitButton(nullptr)
+    : QDialog(parent)
 {
-    // 窗口基本设置
     setWindowTitle("游戏菜单");
-    setFixedSize(400, 500);
+    setFixedSize(400, 550); // 高度稍微拉长一点，放下 5 个按钮
 
-    // 统一背景颜色
-    setStyleSheet(
-        "QDialog {"
-        "    background-color: #F5EBD2;"
-        "}"
-        );
+    setStyleSheet("QDialog { background-color: #F5EBD2; }");
 
     // 顶部标题
-    m_titleLabel = new QLabel("菜单", this);
-    m_titleLabel->setGeometry(50, 35, 300, 55);
-    m_titleLabel->setAlignment(Qt::AlignCenter);
-    m_titleLabel->setStyleSheet(
-        "QLabel {"
-        "    color: #1B4D3E;"
-        "    font-size: 28px;"
-        "    font-weight: bold;"
-        "}"
-        );
+    QLabel *titleLabel = new QLabel("菜单", this);
+    titleLabel->setGeometry(50, 30, 300, 55);
+    titleLabel->setAlignment(Qt::AlignCenter);
+    titleLabel->setStyleSheet("color: #1B4D3E; font-size: 28px; font-weight: bold;");
 
     // 按钮统一样式
     QString buttonStyle =
         "QPushButton {"
-        "    background-color: #1B4D3E;"
-        "    color: white;"
-        "    border: none;"
-        "    border-radius: 8px;"
-        "    font-size: 18px;"
+        "    background-color: #1B4D3E; color: white; border: none; border-radius: 8px; font-size: 18px;"
         "}"
-        "QPushButton:hover {"
-        "    background-color: #286B56;"
-        "}"
-        "QPushButton:pressed {"
-        "    background-color: #12372C;"
-        "}";
+        "QPushButton:hover { background-color: #286B56; }"
+        "QPushButton:pressed { background-color: #12372C; }";
 
-    // 保存游戏
-    m_saveButton = new QPushButton("保存游戏", this);
-    m_saveButton->setGeometry(100, 125, 200, 45);
-    m_saveButton->setStyleSheet(buttonStyle);
-    m_saveButton->setAutoDefault(false);
-    m_saveButton->setDefault(false);
+    // 1. 继续游戏
+    QPushButton *resumeBtn = new QPushButton("继续游戏", this);
+    resumeBtn->setGeometry(100, 110, 200, 45);
+    resumeBtn->setStyleSheet(buttonStyle);
+    resumeBtn->setAutoDefault(false);
+    connect(resumeBtn, &QPushButton::clicked, this, &MenuDialog::resumeClicked);
 
-    // 设置
-    m_settingsButton = new QPushButton("设置", this);
-    m_settingsButton->setGeometry(100, 205, 200, 45);
-    m_settingsButton->setStyleSheet(buttonStyle);
-    m_settingsButton->setAutoDefault(false);
-    m_settingsButton->setDefault(false);
+    // 2. 保存游戏
+    QPushButton *saveBtn = new QPushButton("保存游戏", this);
+    saveBtn->setGeometry(100, 180, 200, 45);
+    saveBtn->setStyleSheet(buttonStyle);
+    saveBtn->setAutoDefault(false);
+    connect(saveBtn, &QPushButton::clicked, this, &MenuDialog::saveClicked);
 
-    // 返回游戏
-    m_resumeButton = new QPushButton("返回游戏", this);
-    m_resumeButton->setGeometry(100, 285, 200, 45);
-    m_resumeButton->setStyleSheet(buttonStyle);
-    m_resumeButton->setAutoDefault(false);
-    m_resumeButton->setDefault(false);
+    // 3. 新游戏
+    QPushButton *newGameBtn = new QPushButton("新游戏", this);
+    newGameBtn->setGeometry(100, 250, 200, 45);
+    newGameBtn->setStyleSheet(buttonStyle);
+    newGameBtn->setAutoDefault(false);
+    connect(newGameBtn, &QPushButton::clicked, this, &MenuDialog::newGameClicked);
 
-    // 退出游戏
-    m_exitButton = new QPushButton("退出游戏", this);
-    m_exitButton->setGeometry(100, 365, 200, 45);
-    m_exitButton->setStyleSheet(buttonStyle);
-    m_exitButton->setAutoDefault(false);
-    m_exitButton->setDefault(false);
+    // 4. 返回标题
+    QPushButton *backBtn = new QPushButton("返回标题", this);
+    backBtn->setGeometry(100, 320, 200, 45);
+    backBtn->setStyleSheet(buttonStyle);
+    backBtn->setAutoDefault(false);
+    connect(backBtn, &QPushButton::clicked, this, &MenuDialog::backToTitleClicked);
 
-    // 信号连接
-    connect(m_saveButton, &QPushButton::clicked,
-            this, &MenuDialog::saveClicked);
-
-    connect(m_settingsButton, &QPushButton::clicked,
-            this, &MenuDialog::settingsClicked);
-
-    connect(m_resumeButton, &QPushButton::clicked,
-            this, &MenuDialog::resumeClicked);
-
-    connect(m_exitButton, &QPushButton::clicked,
-            this, &MenuDialog::exitClicked);
+    // 5. 退出游戏
+    QPushButton *exitBtn = new QPushButton("退出游戏", this);
+    exitBtn->setGeometry(100, 390, 200, 45);
+    exitBtn->setStyleSheet("background-color: #AE0001; color: white; border: none; border-radius: 8px; font-size: 18px;");
+    exitBtn->setAutoDefault(false);
+    connect(exitBtn, &QPushButton::clicked, this, &MenuDialog::exitClicked);
 }

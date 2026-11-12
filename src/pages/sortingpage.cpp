@@ -11,114 +11,139 @@
 #include <QCloseEvent>
 #include <cmath>
 #include <limits>
+#include <QPainter>
+#include <QPixmap>
+#include <QLabel>
+#include <QPushButton>
+#include <QMessageBox>
+
+// ================= 自定义背景绘制类 =================
+class SortingQuizBackground : public QWidget {
+public:
+    explicit SortingQuizBackground(QWidget *parent = nullptr) : QWidget(parent) {
+        // 加载答题图和结果图
+        quizBg.load(":/assets/images/backgrounds/bg_sorting_quiz.png");
+        resultBg.load(":/assets/images/backgrounds/bg_sorting_result.png");
+    }
+    
+    // 切换背景图（答题/结果）
+    void setResultMode(bool isResult) {
+        m_isResult = isResult;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        Q_UNUSED(event);
+        QPainter painter(this);
+        QPixmap currentBg = m_isResult ? resultBg : quizBg;
+        
+        if (currentBg.isNull()) {
+            painter.fillRect(rect(), QColor("#F5EBD2"));
+            return;
+        }
+        QPixmap scaled = currentBg.scaled(size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        int x = (scaled.width() - width()) / 2;
+        int y = (scaled.height() - height()) / 2;
+        painter.drawPixmap(rect(), scaled, QRect(x, y, width(), height()));
+    }
+private:
+    QPixmap quizBg;
+    QPixmap resultBg;
+    bool m_isResult = false;
+};
 
 // ================= 构造函数 =================
 
 SortingPage::SortingPage(QWidget *parent)
     : QWidget(parent)
 {
-    setStyleSheet("background-color: #F5EBD2;");
-
-    // ================= 标题 =================
-    QLabel *title = new QLabel("分院仪式", this);
-    title->setGeometry(540, 50, 200, 60);
-    QFont titleFont("Microsoft YaHei", 28, QFont::Bold);
-    title->setFont(titleFont);
-    title->setStyleSheet("color: #1B4D3E;");
-    title->setAlignment(Qt::AlignCenter);
+    // 1. 背景
+    SortingQuizBackground *bgWidget = new SortingQuizBackground(this);
+    bgWidget->setGeometry(0, 0, 1280, 720);
+    bgWidget->lower();
+    m_bgWidget = bgWidget; 
 
     // ================= 答题区域 =================
     m_quizWidget = new QWidget(this);
-    m_quizWidget->setGeometry(0, 120, 1280, 600);
+    m_quizWidget->setGeometry(0, 0, 1280, 720);
+    m_quizWidget->setStyleSheet("background: transparent;");
 
+    // 题目文字（用你调好的坐标）
     m_questionLabel = new QLabel("题目加载中...", m_quizWidget);
-    m_questionLabel->setGeometry(100, 50, 1080, 80);
+    m_questionLabel->setGeometry(340, 242, 600, 80);
     QFont qFont("Microsoft YaHei", 22, QFont::Bold);
     m_questionLabel->setFont(qFont);
-    m_questionLabel->setStyleSheet("color: #333;");
+    m_questionLabel->setStyleSheet("color: #3B2B1F; background: transparent;");
     m_questionLabel->setAlignment(Qt::AlignCenter);
     m_questionLabel->setWordWrap(true);
 
+    // 选项容器（用你调好的坐标）
     m_optionsWidget = new QWidget(m_quizWidget);
-    m_optionsWidget->setGeometry(240, 150, 800, 400);
+    m_optionsWidget->setGeometry(320, 342, 600, 300); 
+    m_optionsWidget->setStyleSheet("background: transparent;");
 
     // ================= 结果区域 =================
     m_resultWidget = new QWidget(this);
-    m_resultWidget->setGeometry(0, 120, 1280, 600);
+    m_resultWidget->setGeometry(0, 0, 1280, 720);
+    m_resultWidget->setStyleSheet("background: transparent;");
     m_resultWidget->hide();
 
-    m_resultLabel = new QLabel("分院帽正在思考...", m_resultWidget);
-    // ★ 调整高度和坐标，防止文字被裁切
-    m_resultLabel->setGeometry(80, 10, 1120, 260);
-    // ★ 结果文本专门使用小一点的 16 号字体
-    QFont resultFont("Microsoft YaHei", 16, QFont::Bold);
-    m_resultLabel->setFont(resultFont);
-    m_resultLabel->setStyleSheet("color: #1B4D3E;");
-    m_resultLabel->setAlignment(Qt::AlignCenter);
-    m_resultLabel->setWordWrap(true);
+    // 因为新结果图里已经画好所有文字了，所以隐藏这个标签
+    m_resultLabel = new QLabel("", m_resultWidget);
+    m_resultLabel->hide(); 
 
-    // ================= 学院选择按钮 =================
-    QFont houseFont("Microsoft YaHei", 18, QFont::Bold);
-    QStringList houseNames = {"格兰芬多", "斯莱特林", "拉文克劳", "赫奇帕奇"};
+    // ================= 学院选择按钮 (隐形盖在院徽上) =================
     QStringList houseIds = {"gryffindor", "slytherin", "ravenclaw", "hufflepuff"};
-    QStringList colors = {"#AE0001", "#2A623D", "#222F5B", "#ECB939"};
 
     for (int i = 0; i < 4; ++i) {
-        QPushButton *btn = new QPushButton(houseNames[i], m_resultWidget);
-        btn->setGeometry(160 + i * 240, 300, 180, 180);
-        btn->setFont(houseFont);
-        btn->setStyleSheet(QString(
-                               "QPushButton { background-color: %1; color: white; border: 2px solid transparent; border-radius: 80px; }"
-                               "QPushButton:hover { border: 4px solid #D4AF37; }"
-                               "QPushButton:pressed { background-color: rgba(0, 0, 0, 0.2); border: 4px solid #F5EBD2; }"
-                               ).arg(colors[i]));
+        QPushButton *btn = new QPushButton(m_resultWidget);
+        // 坐标微调：x 从 170 开始，每个宽 180，间隔 60
+        btn->setGeometry(170 + i * 240, 450, 180, 180);
+        
+        // 完全透明，悬停发光
+        btn->setStyleSheet(
+            "QPushButton {"
+            "  background-color: transparent;"
+            "  border: none;"
+            "  border-radius: 90px;"
+            "}"
+            "QPushButton:hover {"
+            "  background-color: rgba(255, 255, 255, 40);"
+            "  border: 3px solid #FFD700;"
+            "}"
+        );
+        btn->setCursor(Qt::PointingHandCursor);
+        
         QString hId = houseIds[i];
         connect(btn, &QPushButton::clicked, this, [this, hId]() { onHouseClicked(hId); });
     }
 
-    // ================= 加载题目 =================
     loadQuizFromJson();
     showQuestion(0);
 }
 
-// ================= 从 JSON 加载分院题目 =================
-
+// ================= 从 JSON 加载题目 =================
 void SortingPage::loadQuizFromJson()
 {
     m_questions.clear();
     m_dataValid = false;
 
     QFile file(":/assets/data/story.json");
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "错误：无法打开 story.json，分院测试数据加载失败！";
-        return;
-    }
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) return;
 
     const QByteArray jsonData = file.readAll();
     file.close();
 
     QJsonParseError parseError;
     QJsonDocument doc = QJsonDocument::fromJson(jsonData, &parseError);
-
-    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
-        qWarning() << "错误：story.json 解析失败或根节点不是对象！";
-        return;
-    }
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) return;
 
     QJsonArray quizArray = doc.object().value("sorting_quiz").toArray();
-    if (quizArray.isEmpty()) {
-        qWarning() << "错误：sorting_quiz 题目列表为空！";
-        return;
-    }
-
     for (int i = 0; i < quizArray.size(); ++i) {
         QJsonObject qObj = quizArray.at(i).toObject();
         QString qText = qObj.value("question").toString();
-
-        if (qText.isEmpty()) {
-            qWarning() << "警告：第" << i + 1 << "道题没有 question 字段，已跳过。";
-            continue;
-        }
+        if (qText.isEmpty()) continue;
 
         QuizQuestion question;
         question.text = qText;
@@ -127,33 +152,22 @@ void SortingPage::loadQuizFromJson()
         for (int j = 0; j < optionsArray.size(); ++j) {
             QJsonObject optObj = optionsArray.at(j).toObject();
             QString optText = optObj.value("text").toString();
-
             if (optText.isEmpty()) continue;
 
             QuizOption option;
             option.text = optText;
-            // ★ 放宽校验，即使 D 少写了字段，也默认给 0，不卡死整个流程
             option.gScore = optObj.value("gryffindor").toInt(0);
             option.sScore = optObj.value("slytherin").toInt(0);
             option.rScore = optObj.value("ravenclaw").toInt(0);
             option.hScore = optObj.value("hufflepuff").toInt(0);
-
             question.options.append(option);
         }
-
-        if (!question.options.isEmpty()) {
-            m_questions.append(question);
-        }
+        if (!question.options.isEmpty()) m_questions.append(question);
     }
-
-    if (!m_questions.isEmpty()) {
-        m_dataValid = true;
-        qDebug() << "成功加载" << m_questions.size() << "道题！";
-    }
+    if (!m_questions.isEmpty()) m_dataValid = true;
 }
 
 // ================= 清理旧选项按钮 =================
-
 void SortingPage::clearOptionButtons()
 {
     for (QPushButton *btn : m_optionButtons) {
@@ -163,19 +177,18 @@ void SortingPage::clearOptionButtons()
 }
 
 // ================= 显示题目 =================
-
 void SortingPage::showQuestion(int idx)
 {
     m_resultWidget->hide();
     m_quizWidget->show();
+    if (m_bgWidget) m_bgWidget->setResultMode(false); // 切回答题图
 
     if (!m_dataValid || m_questions.isEmpty()) {
-        m_questionLabel->setText("数据加载失败，请检查分院测试数据。");
+        m_questionLabel->setText("数据加载失败");
         clearOptionButtons();
         m_optionsWidget->hide();
         return;
     }
-
     if (idx >= m_questions.size()) {
         showResult();
         return;
@@ -187,37 +200,43 @@ void SortingPage::showQuestion(int idx)
 
     clearOptionButtons();
     m_optionsWidget->show();
-    m_optionsWidget->raise(); // 保证展示在最前面
+    m_optionsWidget->raise();
 
-    const int buttonWidth = 600;
-    const int buttonHeight = 60;
-    const int spacing = 20;
-
+    // 宽度加宽，字号变小，防止溢出
+    const int buttonWidth = 660;
+    const int buttonHeight = 54;
+    const int spacing = 16;
+    
     const int optionCount = question.options.size();
     const int totalHeight = optionCount * buttonHeight + (optionCount - 1) * spacing;
-    int startY = (400 - totalHeight) / 2;
+    int startY = (m_optionsWidget->height() - totalHeight) / 2;
     if (startY < 0) startY = 0;
 
     for (int i = 0; i < optionCount; ++i) {
         const QuizOption &option = question.options.at(i);
         QPushButton *btn = new QPushButton(option.text, m_optionsWidget);
-        btn->setGeometry(100, startY + i * (buttonHeight + spacing), buttonWidth, buttonHeight);
+        btn->setGeometry(0, startY + i * (buttonHeight + spacing), buttonWidth, buttonHeight);
+        
         btn->setStyleSheet(
-            "QPushButton { font-size: 18px; background-color: white; color: #333; border: 1px solid #1B4D3E; border-radius: 5px; }"
-            "QPushButton:hover { background-color: #E8F5E9; border: 2px solid #1B4D3E; }"
-            "QPushButton:pressed { background-color: #A5D6A7; border: 2px solid #1B4D3E; color: #000; }"
+            "QPushButton { "
+            "  font-size: 16px; "
+            "  font-weight: bold; "
+            "  background-color: transparent; "
+            "  color: #3B2B1F; "
+            "  border: none; "
+            "  padding: 0px;"
+            "}"
+            "QPushButton:hover { background-color: rgba(255, 215, 0, 40); border-radius: 8px; }"
+            "QPushButton:pressed { background-color: rgba(255, 215, 0, 80); }"
             );
         btn->setCursor(Qt::PointingHandCursor);
-
         connect(btn, &QPushButton::clicked, this, [this, i]() { onOptionClicked(i); });
-
         m_optionButtons.append(btn);
-        btn->show(); // ★ 强制显示按钮
+        btn->show();
     }
 }
 
 // ================= 点击选项 =================
-
 void SortingPage::onOptionClicked(int optionIdx)
 {
     if (!m_dataValid) return;
@@ -227,7 +246,6 @@ void SortingPage::onOptionClicked(int optionIdx)
     if (optionIdx < 0 || optionIdx >= question.options.size()) return;
 
     const QuizOption &option = question.options.at(optionIdx);
-
     m_scoreG += option.gScore;
     m_scoreS += option.sScore;
     m_scoreR += option.rScore;
@@ -236,50 +254,65 @@ void SortingPage::onOptionClicked(int optionIdx)
     showQuestion(m_current + 1);
 }
 
-// ================= 显示分院结果 =================
-
+// ================= 显示结果 =================
 void SortingPage::showResult()
 {
     if (!m_dataValid || m_questions.isEmpty()) return;
 
     m_quizWidget->hide();
     m_resultWidget->show();
-
-    qint64 total = m_scoreG + m_scoreS + m_scoreR + m_scoreH;
-    if (total <= 0) total = 1;
-
-    int pG = qRound(m_scoreG * 100.0 / total);
-    int pS = qRound(m_scoreS * 100.0 / total);
-    int pR = qRound(m_scoreR * 100.0 / total);
-    int pH = qRound(m_scoreH * 100.0 / total);
-
-    QString topHouseName = "格兰芬多";
-    qint64 maxScore = m_scoreG;
-    if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = "斯莱特林"; }
-    if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = "拉文克劳"; }
-    if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = "赫奇帕奇"; }
-
-    // ★ 去掉了部分空行，保证一行能放下
-    QString resultText = QString(
-                             "测试完成！\n"
-                             "格兰芬多：%1%   斯莱特林：%2%   拉文克劳：%3%   赫奇帕奇：%4%\n\n"
-                             "帽子说：你的心里 %5 占了最大一块，\n"
-                             "但帽子最看重的，永远是你自己的选择。\n"
-                             "请点选你心仪的学院："
-                             ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName);
-
-    m_resultLabel->setText(resultText);
+    if (m_bgWidget) m_bgWidget->setResultMode(true); // 切到结果图
 }
 
 // ================= 选择学院 =================
-
 void SortingPage::onHouseClicked(const QString& house)
 {
-    emit finished(house);
+    // 根据玩家选的学院，生成分院帽的劝说台词
+    QString pickText = "";
+    if (house == "gryffindor") {
+        pickText = "嗯……你很有勇气，适合格兰芬多。\n但我也看到你心里有一点好奇，一点不服输。\n你确定不去斯莱特林？那里也能出大人物的。";
+    } else if (house == "slytherin") {
+        pickText = "斯莱特林？好眼光，那里能出大人物。\n不过你心里那团火，地窖里可关不住。\n真的不再想想？";
+    } else if (house == "ravenclaw") {
+        pickText = "拉文克劳？聪明的选择。\n只是你那股热乎劲儿，鹰塔可装不下。\n确定不再想想？";
+    } else if (house == "hufflepuff") {
+        pickText = "赫奇帕奇？忠诚的人最难得。\n可你眼里的那点野心，獾窝里会憋坏的。\n确定吗？";
+    }
+
+    // 弹出询问框
+    QMessageBox msgBox(this);
+    msgBox.setWindowTitle("分院帽的考虑");
+    msgBox.setText(pickText);
+    
+    // 设置弹窗的字体和样式，让它看起来有魔法感
+    QFont font("Microsoft YaHei", 16);
+    msgBox.setFont(font);
+    msgBox.setStyleSheet(
+        "QMessageBox { background-color: #F5EBD2; color: #3B2B1F; }"
+        "QPushButton { "
+        "  background-color: #1B4D3E; color: white; "
+        "  border-radius: 8px; padding: 8px 20px; font-size: 14px; "
+        "}"
+        "QPushButton:hover { background-color: #2A623D; }"
+    );
+
+    // 加上“确定”和“再想想”按钮
+    QPushButton *yesBtn = msgBox.addButton("就选这个！", QMessageBox::YesRole);
+    QPushButton *noBtn = msgBox.addButton("我再想想", QMessageBox::NoRole);
+    
+    msgBox.exec();
+
+    // 判断玩家点了哪个
+    if (msgBox.clickedButton() == yesBtn) {
+        // 玩家确定，发信号切页
+        emit finished(house);
+    } else {
+        // 玩家反悔，什么也不做，停留在当前结果页让他重新选
+        qDebug() << "玩家决定再想想，重新选择学院。";
+    }
 }
 
 // ================= 重置答题 =================
-
 void SortingPage::resetQuiz()
 {
     m_current = 0;
@@ -289,11 +322,11 @@ void SortingPage::resetQuiz()
     m_scoreH = 0;
     m_quizWidget->show();
     m_resultWidget->hide();
+    if (m_bgWidget) m_bgWidget->setResultMode(false);
     showQuestion(0);
 }
 
 // ================= 拦截窗口关闭 =================
-
 void SortingPage::closeEvent(QCloseEvent *event)
 {
     event->ignore();

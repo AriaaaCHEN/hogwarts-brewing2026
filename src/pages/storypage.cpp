@@ -5,39 +5,105 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QDebug>
+#include <QPainter>
+#include <QPixmap>
+
+// ================= 自定义背景绘制类 =================
+class StoryBackground : public QWidget {
+public:
+    explicit StoryBackground(QWidget *parent = nullptr) : QWidget(parent) {
+        // 默认背景
+        setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png");
+    }
+    
+    void setBg(const QString& path) {
+        if (currentPath == path) return;
+        currentPath = path;
+        bg.load(path);
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent *event) override {
+        Q_UNUSED(event);
+        QPainter painter(this);
+        if (bg.isNull()) {
+            painter.fillRect(rect(), QColor("#F5EBD2"));
+            return;
+        }
+        QPixmap scaled = bg.scaled(size(), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        int x = (scaled.width() - width()) / 2;
+        int y = (scaled.height() - height()) / 2;
+        painter.drawPixmap(rect(), scaled, QRect(x, y, width(), height()));
+    }
+private:
+    QPixmap bg;
+    QString currentPath;
+};
+
+// ================= StoryPage =================
 
 StoryPage::StoryPage(QWidget *parent) : QWidget(parent) {
-    this->setStyleSheet("background-color: #F5EBD2;");
-    
-    m_speakerLabel = new QLabel(this);
-    m_speakerLabel->setGeometry(150, 380, 300, 50);
-    QFont speakerFont("Microsoft YaHei", 24, QFont::Bold);
-    m_speakerLabel->setFont(speakerFont);
-    m_speakerLabel->setStyleSheet("color: #1B4D3E;");
+    // 1. 全屏背景图
+    m_bgWidget = new StoryBackground(this);
+    m_bgWidget->setGeometry(0, 0, 1280, 720);
+    m_bgWidget->lower();
 
+    // 2. 说话人标签
+    m_speakerLabel = new QLabel(this);
+    m_speakerLabel->setGeometry(340, 330, 600, 40);
+    QFont speakerFont("Microsoft YaHei", 22, QFont::Bold);
+    m_speakerLabel->setFont(speakerFont);
+    m_speakerLabel->setStyleSheet("color: transparent; background: transparent;"); // 隐藏，因为背景图自带了
+    m_speakerLabel->setAlignment(Qt::AlignCenter);
+
+    // 3. 剧情文本标签
     m_textLabel = new QLabel(this);
-    m_textLabel->setGeometry(150, 440, 980, 150);
+    m_textLabel->setGeometry(340, 450, 600, 200); // 使用你调好的坐标
     QFont textFont("Microsoft YaHei", 20);
     m_textLabel->setFont(textFont);
-    m_textLabel->setStyleSheet("color: #333333; line-height: 1.5;");
+    m_textLabel->setStyleSheet("color: #3B2B1F; background: transparent; line-height: 1.5;");
     m_textLabel->setWordWrap(true);
-    m_textLabel->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    m_textLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
+    // 4. 继续按钮
     m_continueBtn = new QPushButton("继续 →", this);
-    m_continueBtn->setGeometry(1000, 620, 180, 60);
+    m_continueBtn->setGeometry(530, 615, 230, 65); // 使用你调好的坐标
     QFont btnFont("Microsoft YaHei", 18, QFont::Bold);
     m_continueBtn->setFont(btnFont);
     m_continueBtn->setStyleSheet(
-        "QPushButton { background-color: #1B4D3E; color: white; border-radius: 10px; }"
-        "QPushButton:hover { background-color: #2A623D; }"
+        "QPushButton { background-color: transparent; color: #5A3A1B; border: none; }"
+        "QPushButton:hover { color: #D4AF37; background-color: rgba(255, 215, 0, 30); border-radius: 8px; }"
+        "QPushButton:pressed { color: #F5EBD2; }"
     );
     m_continueBtn->setCursor(Qt::PointingHandCursor);
     
-    connect(m_continueBtn, &QPushButton::clicked, this, &StoryPage::continueClicked);
+    // 逐句播放逻辑（完全保留你的）
+    connect(m_continueBtn, &QPushButton::clicked, this, [this]() {
+        m_currentLineIndex++;
+        if (m_currentLineIndex < m_currentLines.size()) {
+            m_textLabel->setText(m_currentLines[m_currentLineIndex]);
+        } else {
+            emit continueClicked();
+        }
+    });
 }
 
 void StoryPage::setNode(const QString& nodeId) {
-    // 从 JSON 读取
+    this->setProperty("currentNode", nodeId); 
+    m_currentNodeId = nodeId;
+    m_currentLines.clear();
+    m_currentLineIndex = 0;
+
+    // 👇 动态切换背景图（目前为了测试，全部用分院帽背景，以后可以改）
+    if (nodeId.startsWith("hagrid_") || nodeId.startsWith("task1_")) {
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); // 以后换成海格的图
+    } else if (nodeId.startsWith("hermione_")) {
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); // 以后换成赫敏的图
+    } else {
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png");
+    }
+
     QFile file(":/assets/data/story.json");
     if (!file.open(QIODevice::ReadOnly)) {
         qWarning() << "无法打开 story.json 加载剧情！";
@@ -51,20 +117,20 @@ void StoryPage::setNode(const QString& nodeId) {
     for (const QJsonValue &nodeVal : nodes) {
         QJsonObject nodeObj = nodeVal.toObject();
         if (nodeObj.value("id").toString() == nodeId) {
-            // 找到对应节点，设置说话人和文本
             m_speakerLabel->setText(nodeObj.value("speaker").toString());
             
-            QString text = "";
             QJsonArray lines = nodeObj.value("lines").toArray();
             for (const QJsonValue &line : lines) {
-                text += line.toString() + "\n";
+                m_currentLines.append(line.toString());
             }
-            m_textLabel->setText(text.trimmed());
+
+            if (!m_currentLines.isEmpty()) {
+                m_textLabel->setText(m_currentLines[0]); 
+            }
             return;
         }
     }
 
-    // 如果没找到，显示兜底文本
     qWarning() << "没有找到剧情节点:" << nodeId;
     m_speakerLabel->setText("旁白");
     m_textLabel->setText("【剧情节点加载失败：" + nodeId + "】");
