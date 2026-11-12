@@ -15,6 +15,7 @@
 #include <QPixmap>
 #include <QLabel>
 #include <QPushButton>
+#include <QMessageBox>
 
 // ================= 自定义背景绘制类 =================
 class SortingQuizBackground : public QWidget {
@@ -266,7 +267,49 @@ void SortingPage::showResult()
 // ================= 选择学院 =================
 void SortingPage::onHouseClicked(const QString& house)
 {
-    emit finished(house);
+    // 根据玩家选的学院，生成分院帽的劝说台词
+    QString pickText = "";
+    if (house == "gryffindor") {
+        pickText = "嗯……你很有勇气，适合格兰芬多。\n但我也看到你心里有一点好奇，一点不服输。\n你确定不去斯莱特林？那里也能出大人物的。";
+    } else if (house == "slytherin") {
+        pickText = "斯莱特林？好眼光，那里能出大人物。\n不过你心里那团火，地窖里可关不住。\n真的不再想想？";
+    } else if (house == "ravenclaw") {
+        pickText = "拉文克劳？聪明的选择。\n只是你那股热乎劲儿，鹰塔可装不下。\n确定不再想想？";
+    } else if (house == "hufflepuff") {
+        pickText = "赫奇帕奇？忠诚的人最难得。\n可你眼里的那点野心，獾窝里会憋坏的。\n确定吗？";
+    }
+
+    // 弹出询问框
+    QMessageBox msgBox(this);
+    msgBox.setWindowTitle("分院帽的考虑");
+    msgBox.setText(pickText);
+    
+    // 设置弹窗的字体和样式，让它看起来有魔法感
+    QFont font("Microsoft YaHei", 16);
+    msgBox.setFont(font);
+    msgBox.setStyleSheet(
+        "QMessageBox { background-color: #F5EBD2; color: #3B2B1F; }"
+        "QPushButton { "
+        "  background-color: #1B4D3E; color: white; "
+        "  border-radius: 8px; padding: 8px 20px; font-size: 14px; "
+        "}"
+        "QPushButton:hover { background-color: #2A623D; }"
+    );
+
+    // 加上“确定”和“再想想”按钮
+    QPushButton *yesBtn = msgBox.addButton("就选这个！", QMessageBox::YesRole);
+    QPushButton *noBtn = msgBox.addButton("我再想想", QMessageBox::NoRole);
+    
+    msgBox.exec();
+
+    // 判断玩家点了哪个
+    if (msgBox.clickedButton() == yesBtn) {
+        // 玩家确定，发信号切页
+        emit finished(house);
+    } else {
+        // 玩家反悔，什么也不做，停留在当前结果页让他重新选
+        qDebug() << "玩家决定再想想，重新选择学院。";
+    }
 }
 
 // ================= 重置答题 =================
