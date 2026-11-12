@@ -47,7 +47,7 @@ BrewingPage::BrewingPage(QWidget *parent)
     bgLabel->lower(); // 置于底层，防止遮挡其他控件
     // ---------------------------------------------------------
 
-    // 顶部任务信息
+    // 1. 顶部任务信息（恢复显示文字）
     topInfoLabel = new QLabel(this);
     topInfoLabel->setGeometry(250, 15, 780, 45);
     topInfoLabel->setAlignment(Qt::AlignCenter);
@@ -56,7 +56,7 @@ BrewingPage::BrewingPage(QWidget *parent)
         "QLabel { background-color: transparent; color: #4A2E15; border: none; }"
         );
 
-    // 搅拌次数提示
+    // 搅拌次数提示（恢复显示文字）
     stirHintLabel = new QLabel(this);
     stirHintLabel->setGeometry(450, 65, 380, 32);
     stirHintLabel->setAlignment(Qt::AlignCenter);
@@ -72,17 +72,16 @@ BrewingPage::BrewingPage(QWidget *parent)
     resultImageLabel->setAlignment(Qt::AlignCenter);
     resultImageLabel->hide();
 
-    // 右上角导航
+    // ==================== 2. 右上角导航（完全透明，无字无边框） ====================
     const QString navNames[3] = {"菜单", "任务", "对话"};
 
     for (int i = 0; i < 3; ++i) {
         navBtns[i] = new QPushButton(navNames[i], this);
-        navBtns[i]->setGeometry(1170, 20 + i * 60 + (i == 2 ? 10 : 0), 100, 40);
+        navBtns[i]->setGeometry(1160, 20 + i * 63 + (i == 2 ? 10 : 0), 100, 40);
         navBtns[i]->setStyleSheet(
-            "QPushButton { background-color: transparent; color: #4A2E15; "
-            "border: 2px solid #8B4513; border-radius: 8px; "
-            "font-size: 12px; font-weight: bold; }"
-            "QPushButton:hover { background-color: rgba(139, 69, 19, 50); }"
+            "QPushButton { background-color: transparent; color: transparent; border: none; }"
+            "QPushButton:hover { background-color: rgba(139, 69, 19, 80); border-radius: 8px; }"
+            "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); border-radius: 8px; }"
             );
     }
 
@@ -118,16 +117,14 @@ BrewingPage::BrewingPage(QWidget *parent)
     const int totalMatWidth = matCount * matW + (matCount - 1) * matGap;
     const int matStartX = (1280 - totalMatWidth) / 2 - 30;
 
-    // 原料按钮
+    // 原料按钮（去掉边框和文字）
     for (int i = 0; i < matCount; ++i) {
         QPushButton *btn = new QPushButton(materialNames[i], this);
         btn->setGeometry(matStartX + i * (matW + matGap), 70, matW, matH);
         btn->setStyleSheet(
-            "QPushButton { background-color: rgba(245, 235, 210, 150); "
-            "border: 2px dashed #8B4513; border-radius: 10px; "
-            "font-size: 15px; font-weight: bold; }"
-            "QPushButton:hover { background-color: rgba(210, 180, 140, 200); "
-            "border: 2px solid #8B4513; }"
+            "QPushButton { background-color: transparent; color: transparent; border: none; border-radius: 10px; }"
+            "QPushButton:hover { background-color: rgba(210, 180, 140, 100); }"
+            "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); }"
             );
         materialBtns.append(btn);
         const QString materialId = materialIds[i];
@@ -163,7 +160,6 @@ BrewingPage::BrewingPage(QWidget *parent)
         connect(slotBtns[i], &QWidget::customContextMenuRequested, this, [this, i](const QPoint &pos) {
             if (isBrewing) return;
             if (slotMaterials[i].isEmpty()) {
-                if (topInfoLabel) topInfoLabel->setText(QString("槽位 %1 当前为空").arg(i + 1));
                 return;
             }
             QMenu menu(this);
@@ -180,7 +176,6 @@ BrewingPage::BrewingPage(QWidget *parent)
             selectedSlotIndex = firstEmptySlot();
             if (selectedSlotIndex >= SLOT_COUNT) selectedSlotIndex = -1;
             updateSlotHighlight();
-            if (topInfoLabel) topInfoLabel->setText(QString("已清空槽位 %1 及其后续槽位").arg(i + 1));
         });
 
         minusBtn[i] = new QPushButton("-", this);
@@ -191,10 +186,14 @@ BrewingPage::BrewingPage(QWidget *parent)
             onDoseMinusClicked();
         });
 
+        // 4. 数字显示（加上明显的白底、边框和加粗字体）
         doseLabel[i] = new QLabel("0", this);
         doseLabel[i]->setGeometry(slotX + 34, doseControlY, 32, 32);
         doseLabel[i]->setAlignment(Qt::AlignCenter);
         doseLabel[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
+        doseLabel[i]->setStyleSheet(
+            "QLabel { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 6px; }"
+            );
 
         plusBtn[i] = new QPushButton("+", this);
         plusBtn[i]->setGeometry(slotX + 68, doseControlY, 30, 32);
@@ -210,50 +209,50 @@ BrewingPage::BrewingPage(QWidget *parent)
         updateSlotDisplay(i);
     }
 
+    // 4. 加减号按钮（加上明显的白底、边框和加粗字体）
     for (int i = 0; i < SLOT_COUNT; ++i) {
         minusBtn[i]->setStyleSheet(
-            "QPushButton { background-color: rgba(245, 235, 210, 150); border: 1px solid #8B4513; border-radius: 20px; }"
-            "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
+            "QPushButton { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 15px; font-weight: bold; }"
+            "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
+            "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
             );
         plusBtn[i]->setStyleSheet(
-            "QPushButton { background-color: rgba(245, 235, 210, 150); border: 1px solid #8B4513; border-radius: 20px; }"
-            "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
+            "QPushButton { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 15px; font-weight: bold; }"
+            "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
+            "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
             );
     }
 
-    // 搅拌按钮
+    // 搅拌按钮（去掉边框和文字）
     stirBtn = new QPushButton("搅拌", this);
-    stirBtn->setGeometry(355, 495, 100, 100);
+    stirBtn->setGeometry(345, 490, 110, 110);
     stirBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
     stirBtn->setStyleSheet(
-        "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
-        "border: 4px solid #8B4513; border-radius: 50px; }"
+        "QPushButton { background-color: transparent; color: transparent; border: none; border-radius: 55px; }"
         "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
-        "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
+        "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); }"
         );
     connect(stirBtn, &QPushButton::clicked, this, &BrewingPage::onStirClicked);
 
-    // 开始熬制按钮
+    // 开始熬制按钮（去掉边框和文字）
     startBrewBtn = new QPushButton("开始\n熬制", this);
-    startBrewBtn->setGeometry(185, 475, 140, 140);
+    startBrewBtn->setGeometry(192, 468, 132, 132);
     startBrewBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
     startBrewBtn->setStyleSheet(
-        "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
-        "border: 4px solid #8B4513; border-radius: 70px; }"
+        "QPushButton { background-color: transparent; color: transparent; border: none; border-radius: 66px; }"
         "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
-        "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
+        "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); }"
         );
     connect(startBrewBtn, &QPushButton::clicked, this, &BrewingPage::startBrewing);
 
-    // 重置按钮
+    // ==================== 3. 重置按钮（加白色底） ====================
     resetBtn = new QPushButton(QStringLiteral("重置"), this);
-    resetBtn->setGeometry(450, 540, 80, 80);
-    resetBtn->setFont(QFont("Microsoft YaHei", 14, QFont::Bold));
+    resetBtn->setGeometry(880, 515, 70, 70);
+    resetBtn->setFont(QFont("Microsoft YaHei", 12, QFont::Bold));
     resetBtn->setStyleSheet(
-        "QPushButton { background-color: rgba(245, 235, 210, 150); color: #8B4513; "
-        "border: 3px solid #8B4513; border-radius: 40px; }"
-        "QPushButton:hover { background-color: rgba(139, 69, 19, 100); }"
-        "QPushButton:disabled { color: #A9A9A9; border-color: #A9A9A9; }"
+        "QPushButton { background-color: rgba(255, 255, 255, 220); color: #8B4513; border: 2px solid #8B4513; border-radius: 35px; }"
+        "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
+        "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
         );
     connect(resetBtn, &QPushButton::clicked, this, &BrewingPage::onResetClicked);
 
@@ -331,7 +330,7 @@ void BrewingPage::setupTask(int taskId)
         }
         clearSlots();
         setOperationEnabled(false);
-        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId, 0); }); // 传0代替星级
+        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId, 0); });
         return;
     }
     updateSlotHighlight();
@@ -384,7 +383,6 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
     if (index < 0 || index >= SLOT_COUNT) index = firstEmptySlot();
 
     if (index < 0 || index >= SLOT_COUNT) {
-        if (topInfoLabel) topInfoLabel->setText("所有槽位都已放满，请右键槽位清空后再操作");
         return;
     }
 
@@ -421,12 +419,10 @@ bool BrewingPage::canPlaceNextIngredient(int slotIndex, const QString &materialI
     if (slotIndex < 0 || slotIndex >= SLOT_COUNT) return false;
 
     if (!slotMaterials[slotIndex].isEmpty()) {
-        if (topInfoLabel) topInfoLabel->setText("当前槽位已有材料，请右键清空后再操作。");
         return false;
     }
 
     if (isMaterialAlreadyPlaced(materialId, slotIndex)) {
-        if (topInfoLabel) topInfoLabel->setText("该材料已放入其他槽位，不能重复放置");
         return false;
     }
 
@@ -471,7 +467,6 @@ void BrewingPage::onStirClicked()
 
     const Recipe candidate = findPartialRecipe();
     if (candidate.id.isEmpty()) {
-        if (topInfoLabel) topInfoLabel->setText("当前材料组合无法匹配配方，请检查槽位。");
         return;
     }
 
@@ -500,7 +495,6 @@ void BrewingPage::onStirClicked()
     }
 
     if (targetSlot < 0) {
-        if (topInfoLabel) topInfoLabel->setText("当前配方无需搅拌或搅拌已完成");
         return;
     }
 
@@ -593,8 +587,6 @@ void BrewingPage::onBrewTimerTimeout()
     const bool success = checkRecipe(recipeId);
     bool saveFailed = false;
 
-    // 【已删除扣星逻辑】
-
     emit potionBrewed(recipeId, success);
 
     if (brewProgressBar) {
@@ -664,7 +656,7 @@ void BrewingPage::onBrewTimerTimeout()
 
             clearSlots();
             setOperationEnabled(false);
-            emit taskFinished(currentTaskId, 0); // 传0代替星级
+            emit taskFinished(currentTaskId, 0);
             return;
         }
 
@@ -878,8 +870,9 @@ void BrewingPage::updateDoseColor(int slotIndex)
 {
     if (slotIndex < 0 || slotIndex >= SLOT_COUNT || doseLabel[slotIndex] == nullptr) return;
 
-    const QString normalStyle = "QLabel { background-color: transparent; color: #4A2E15; border: none; }";
-    const QString invalidStyle = "QLabel { background-color: transparent; color: red; border: none; }";
+    // 确保这里的样式和构造函数里保持一致的明显白底
+    const QString normalStyle = "QLabel { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 6px; font-weight: bold; }";
+    const QString invalidStyle = "QLabel { background-color: rgba(255, 230, 230, 200); color: red; border: 1px solid red; border-radius: 6px; font-weight: bold; }";
 
     if (slotMaterials[slotIndex].isEmpty()) {
         doseLabel[slotIndex]->setStyleSheet(normalStyle);
@@ -921,6 +914,7 @@ void BrewingPage::updateSlotDisplay(int slotIndex)
     updateDoseColor(slotIndex);
 }
 
+// 槽位高亮（透明边框、透明文字）
 void BrewingPage::updateSlotHighlight()
 {
     for (int i = 0; i < SLOT_COUNT; ++i) {
@@ -928,14 +922,15 @@ void BrewingPage::updateSlotHighlight()
 
         if (i == selectedSlotIndex) {
             slotBtns[i]->setStyleSheet(
-                "QPushButton { background-color: rgba(210, 180, 140, 150); "
-                "color: #5C3317; border: 2px solid #8B4513; border-radius: 50px; }"
+                "QPushButton { background-color: rgba(139, 69, 19, 100); "
+                "color: transparent; border: none; border-radius: 50px; }"
                 );
         } else {
             slotBtns[i]->setStyleSheet(
-                "QPushButton { background-color: rgba(245, 235, 210, 150); color: #5C3317; "
-                "border: 1px dashed #8B4513; border-radius: 50px; }"
-                "QPushButton:hover { background-color: rgba(210, 180, 140, 200); }"
+                "QPushButton { background-color: transparent; color: transparent; "
+                "border: none; border-radius: 50px; }"
+                "QPushButton:hover { background-color: rgba(139, 69, 19, 80); }"
+                "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); }"
                 );
         }
     }
