@@ -101,7 +101,6 @@ void ChatDialog::setCharacter(const QString &charId)
     for (QLabel *label : oldMessages) { delete label; }
 
     m_currentY = 10;
-    m_contentWidget->setMinimumHeight(608);
 
     QString characterName = charId;
     QString greeting = "你好，很高兴见到你。";
@@ -147,6 +146,41 @@ void ChatDialog::setCharacter(const QString &charId)
         qDebug() << "角色背景图片加载失败，使用默认背景：" << backgroundPath;
     }
 
+    // ==================== 5. 动态适配控件位置 ====================
+    // 默认坐标（与你提供的最新代码完全一致）
+    int backX = 54, backY = 33, backW = 40, backH = 40;
+    int scrollX = 24, scrollY = 96, scrollW = 432, scrollH = 608;
+    int inputX = 88, inputY = 738, inputW = 275, inputH = 36;
+    int sendX = 399, sendY = 737, sendW = 35, sendH = 40;
+
+    // 根据角色ID微调（你只需要在这里填入数字即可，不需要的就放空）
+    if (charId == "harry") {
+    } else if (charId == "hermione") {
+        backX = 62;
+        backY = 24;
+        inputY = 735;
+        sendX = 400;
+        sendY = 733;
+    } else if (charId == "ron") {
+        backX = 62;
+        inputY = 726;
+        sendX = 406;
+        sendY = 724;
+    } else if (charId == "draco") {
+        backY = 40;
+        inputY = 726;
+        sendY = 724;
+    }
+
+    // 应用坐标
+    m_backButton->setGeometry(backX, backY, backW, backH);
+    m_scrollArea->setGeometry(scrollX, scrollY, scrollW, scrollH);
+    m_messageInput->setGeometry(inputX, inputY, inputW, inputH);
+    m_sendButton->setGeometry(sendX, sendY, sendW, sendH);
+    // =====================================================================
+
+    // 重置聊天区域高度，自适应变化
+    m_contentWidget->setMinimumHeight(m_scrollArea->height());
     appendMessage(characterName, greeting);
 }
 
@@ -205,7 +239,9 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     messageLabel->show();
 
     m_currentY += bubbleHeight + 12;
-    const int contentHeight = qMax(608, m_currentY + 10);
+
+    // 动态使用滚动区域的高度作为最小高度
+    const int contentHeight = qMax(m_scrollArea->height(), m_currentY + 10);
     m_contentWidget->setMinimumHeight(contentHeight);
 
     QTimer::singleShot(0, this, [this]() {
