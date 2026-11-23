@@ -21,20 +21,8 @@ TitlePage::TitlePage(QWidget *parent) : QWidget(parent) {
         this->setStyleSheet("background-color: #F5EBD2;");
     }
 
-    // 2. 游戏标题（去掉灰色底，让文字发光）
-    QLabel *titleLabel = new QLabel("霍格沃茨：魔药试炼", this);
-    // 稍微往上提一点，避开中间的星空
-    titleLabel->setGeometry(340, 90, 600, 100); 
-    QFont titleFont("Microsoft YaHei", 46, QFont::Bold);
-    titleLabel->setFont(titleFont);
-    titleLabel->setAlignment(Qt::AlignCenter);
-    // 使用金色字+深色描边效果（通过阴影或者背景实现）
-    titleLabel->setStyleSheet(
-        "color: #FFD700;" // 金色
-        "background: transparent;"
-        // 用发光效果模拟描边
-        "font-weight: 900;"
-    ); 
+    // 2. 游戏标题
+    //已删除，改用图片
 
     // 3. 按钮样式（背景透明，只显示悬停时的微光，因为原图已经有按钮框了）
     QFont btnFont("Microsoft YaHei", 20, QFont::Bold);
@@ -54,28 +42,28 @@ TitlePage::TitlePage(QWidget *parent) : QWidget(parent) {
     // 👇 核心：严格对准原图的四个按钮框
     // 坐标：x=500, w=280 (居中偏右一点点，因为原图按钮在右边)
     
-    QPushButton *startBtn = new QPushButton("开始游戏", this);
-    startBtn->setGeometry(500, 390, 280, 50);
+    QPushButton *startBtn = new QPushButton("", this);
+    startBtn->setGeometry(500, 360, 280, 50);
     startBtn->setFont(btnFont);
     startBtn->setStyleSheet(btnStyle);
 
-    m_continueBtn = new QPushButton("继续游戏", this);
-    m_continueBtn->setGeometry(500, 460, 280, 50);
+    m_continueBtn = new QPushButton("", this);
+    m_continueBtn->setGeometry(500, 430, 280, 50);
     m_continueBtn->setFont(btnFont);
     m_continueBtn->setStyleSheet(btnStyle);
 
-    QPushButton *introBtn = new QPushButton("游戏简介", this);
-    introBtn->setGeometry(500, 530, 280, 50);
+    QPushButton *introBtn = new QPushButton("", this);
+    introBtn->setGeometry(500, 500, 280, 50);
     introBtn->setFont(btnFont);
     introBtn->setStyleSheet(btnStyle);
 
-    QPushButton *exitBtn = new QPushButton("退出游戏", this);
-    exitBtn->setGeometry(500, 600, 280, 50);
+    QPushButton *exitBtn = new QPushButton("", this);
+    exitBtn->setGeometry(500, 570, 280, 50);
     exitBtn->setFont(btnFont);
     exitBtn->setStyleSheet(btnStyle);
 
     // 4. 版本号
-    QLabel *versionLabel = new QLabel("v2.4.0 - Sprint 2-4", this);
+    QLabel *versionLabel = new QLabel("v2.5.0 - Sprint 2-5", this);
     versionLabel->setGeometry(1050, 680, 200, 30);
     versionLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     versionLabel->setStyleSheet("color: rgba(255, 255, 255, 180); font-size: 14px; background: transparent;");

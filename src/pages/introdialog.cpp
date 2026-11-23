@@ -90,7 +90,7 @@ IntroDialog::IntroDialog(QWidget *parent)
 
     // 中央背景面板 (尺寸 900x580)
     IntroBackgroundPanel *panel = new IntroBackgroundPanel(this);
-    panel->setGeometry(190, 70, 900, 580);
+    panel->setGeometry(190, 70, 920, 580);
 
     // ==========================================
     // 删除了自带的“游戏简介” QLabel 标题（因为原图顶部已经有了）
@@ -156,7 +156,7 @@ IntroDialog::IntroDialog(QWidget *parent)
     // 【核心调整】把按钮改成完全透明，移动到原图右下角“关闭”文字的上面
     // 面板宽 900，高 580。原图关闭按钮大概在 x=780, y=520 的位置
     closeBtn = new QPushButton(panel);
-    closeBtn->setGeometry(790, 500, 120, 45); // 悬浮在原图的关闭框上
+    closeBtn->setGeometry(795, 505, 125, 40); // 悬浮在原图的关闭框上
     closeBtn->setCursor(Qt::PointingHandCursor);
 
     // 透明样式，鼠标悬停时有微光提示
