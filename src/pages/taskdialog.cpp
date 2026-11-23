@@ -57,7 +57,7 @@ TaskDialog::TaskDialog(QWidget *parent)
     
     // 👇 1. 修改坐标和大小：把它往中间挪，并且范围拉宽拉高
     // 弹窗宽 500，你要居中就在 x 上留出两边相等的空白
-    m_infoLabel->setGeometry(120, 230, 400, 480); 
+    m_infoLabel->setGeometry(120, 150, 400, 480); 
     
     m_infoLabel->setWordWrap(true);
     m_infoLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
