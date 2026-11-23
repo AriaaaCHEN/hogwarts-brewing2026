@@ -99,7 +99,7 @@ SortingPage::SortingPage(QWidget *parent)
     for (int i = 0; i < 4; ++i) {
         QPushButton *btn = new QPushButton(m_resultWidget);
         // 坐标微调：x 从 170 开始，每个宽 180，间隔 60
-        btn->setGeometry(170 + i * 240, 450, 180, 180);
+        btn->setGeometry(230 + i * 210, 450, 180, 180);
         
         // 完全透明，悬停发光
         btn->setStyleSheet(
@@ -109,8 +109,8 @@ SortingPage::SortingPage(QWidget *parent)
             "  border-radius: 90px;"
             "}"
             "QPushButton:hover {"
-            "  background-color: rgba(255, 255, 255, 40);"
-            "  border: 3px solid #FFD700;"
+            "  background-color: rgba(255, 255, 255, 40);" // 只保留淡淡的白光
+            "  border-radius: 90px;"
             "}"
         );
         btn->setCursor(Qt::PointingHandCursor);
@@ -255,13 +255,58 @@ void SortingPage::onOptionClicked(int optionIdx)
 }
 
 // ================= 显示结果 =================
+// ================= 显示分院结果 =================
+
 void SortingPage::showResult()
 {
     if (!m_dataValid || m_questions.isEmpty()) return;
 
     m_quizWidget->hide();
     m_resultWidget->show();
-    if (m_bgWidget) m_bgWidget->setResultMode(true); // 切到结果图
+    if (m_bgWidget) m_bgWidget->setResultMode(true);
+
+    // ================= 计算百分比 =================
+    qint64 total = m_scoreG + m_scoreS + m_scoreR + m_scoreH;
+    if (total <= 0) total = 1;
+
+    int pG = qRound(m_scoreG * 100.0 / total);
+    int pS = qRound(m_scoreS * 100.0 / total);
+    int pR = qRound(m_scoreR * 100.0 / total);
+    int pH = qRound(m_scoreH * 100.0 / total);
+
+    // ================= 找最高学院 =================
+    QString topHouseName = "格兰芬多";
+    qint64 maxScore = m_scoreG;
+    if (m_scoreS > maxScore) { maxScore = m_scoreS; topHouseName = "斯莱特林"; }
+    if (m_scoreR > maxScore) { maxScore = m_scoreR; topHouseName = "拉文克劳"; }
+    if (m_scoreH > maxScore) { maxScore = m_scoreH; topHouseName = "赫奇帕奇"; }
+
+    // ================= 拼接全部文字 =================
+    // 根据 C 给的图，第一行是四个学院的百分比，第二行是帽子的话
+    QString resultText = QString(
+        "格兰芬多：%1%   斯莱特林：%2%   拉文克劳：%3%   赫奇帕奇：%4%\n\n"
+        "帽子说：你的心里 %5 占了最大一块，\n"
+        "但帽子最看重的，永远是你自己的选择。"
+    ).arg(pG).arg(pS).arg(pR).arg(pH).arg(topHouseName);
+
+    // 👇 取消隐藏，并设置文字样式
+    m_resultLabel->show();
+    
+    // 👇 这里的坐标需要根据真实图片微调
+    // 因为要把这一大段文字放在图中间的羊皮纸上，所以需要拉宽拉高
+    m_resultLabel->setGeometry(240, 250, 800, 200); 
+    
+    // 设置字体和颜色（深棕色加粗）
+    m_resultLabel->setStyleSheet(
+        "color: #3B2B1F;"
+        "background: transparent;"
+        "font-size: 20px;"
+        "font-weight: bold;"
+        "line-height: 1.5;" // 增加行距，更好看
+    );
+    
+    m_resultLabel->setAlignment(Qt::AlignCenter); // 居中对齐
+    m_resultLabel->setText(resultText);
 }
 
 // ================= 选择学院 =================
