@@ -13,6 +13,7 @@
 #include <QtGlobal>
 #include <algorithm>
 #include <QPixmap>
+#include <QIcon>
 
 // ==================== 1. 构造函数 ====================
 
@@ -149,7 +150,7 @@ BrewingPage::BrewingPage(QWidget *parent)
                           - (i >= 2 ? (i - 1) * 9 : 0);
         const int doseControlY = slotY + slotH + 11;
         slotBtns[i]->setGeometry(slotX, slotY, slotW, slotH);
-        slotBtns[i]->setFont(QFont("Microsoft YaHei", 14));
+        slotBtns[i]->setFont(QFont("Microsoft YaHei", 12, QFont::Bold));
 
         connect(slotBtns[i], &QPushButton::clicked, this, [this, i]() {
             selectedSlotIndex = i;
@@ -258,7 +259,7 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     // 进度条
     brewProgressBar = new QProgressBar(this);
-    brewProgressBar->setGeometry(390, 650, 500, 30);
+    brewProgressBar->setGeometry(490, 650, 300, 30);
     brewProgressBar->setRange(0, 100);
     brewProgressBar->setValue(0);
     brewProgressBar->setTextVisible(true);
@@ -528,18 +529,18 @@ void BrewingPage::startBrewing()
     ++stirHintGeneration;
     if (stirHintLabel) stirHintLabel->hide();
 
-    totalBrewSeconds = 0;
-    const TaskDef task = GameData::instance().taskById(currentTaskId);
+    // 根据玩家当前放入的原料组合识别实际正在制作的配方。
+    const Recipe currentRecipe = findPartialRecipe();
 
-    for (const auto &target : task.targets) {
-        const int duration = getBrewDuration(target.first);
-        if (duration > 0) {
-            totalBrewSeconds = duration;
-            break;
-        }
+    if (!currentRecipe.id.isEmpty()) {
+        totalBrewSeconds = getBrewDuration(currentRecipe.id);
+    } else {
+        // 当前材料无法匹配任何任务配方时，使用 3 秒兜底时间。
+        totalBrewSeconds = 3;
     }
 
-    if (totalBrewSeconds <= 0) totalBrewSeconds = 5;
+    if (totalBrewSeconds <= 0)
+        totalBrewSeconds = 3;
 
     remainingSeconds = totalBrewSeconds;
     isBrewing = true;
@@ -839,9 +840,13 @@ bool BrewingPage::checkRecipe(QString &recipeId) const
         }
         if (!ingredientsMatch) continue;
 
+        // 【修复 P2-7】：非法搅拌数据直接判错，防止绕过
         bool stirringMatches = true;
         for (const StirStep &step : recipe.stirSteps) {
-            if (step.afterSlot < 0 || step.afterSlot >= SLOT_COUNT) continue;
+            if (step.afterSlot < 0 || step.afterSlot >= SLOT_COUNT) {
+                stirringMatches = false;
+                break;
+            }
             if (stirCounts[step.afterSlot] < step.times) {
                 stirringMatches = false; break;
             }
@@ -903,18 +908,39 @@ void BrewingPage::updateSlotDisplay(int slotIndex)
     if (slotIndex < 0 || slotIndex >= SLOT_COUNT) return;
     if (!slotBtns[slotIndex] || !doseLabel[slotIndex]) return;
 
+    // 无论是否为空，都清空文字
+    slotBtns[slotIndex]->setText("");
+
     if (slotMaterials[slotIndex].isEmpty()) {
         slotDoses[slotIndex] = 0;
-        slotBtns[slotIndex]->setText(QString("槽位 %1\n未放入材料").arg(slotIndex + 1));
+        slotBtns[slotIndex]->setIcon(QIcon()); // 清空图标
         doseLabel[slotIndex]->setText("0");
     } else {
-        slotBtns[slotIndex]->setText(QString("槽位 %1\n%2").arg(slotIndex + 1).arg(materialDisplayName(slotMaterials[slotIndex])));
+        QString imageId = slotMaterials[slotIndex];
+        // 兼容图片资源名与配方 ID 不一致的问题
+        if (imageId == "wormwood") {
+            imageId = "mugwort";
+        } else if (imageId == "porcupine_quill") {
+            imageId = "porcupine_quills";
+        } else if (imageId == "daffodil_root") {
+            imageId = "daffodil_root_powder";
+        }
+
+        const QString imagePath = QString(":/assets/images/ingredients/ingredient_%1.png").arg(imageId);
+
+        slotBtns[slotIndex]->setIcon(QIcon(imagePath));
+        slotBtns[slotIndex]->setIconSize(QSize(70, 70)); // 图标大小
+
         doseLabel[slotIndex]->setText(QString::number(slotDoses[slotIndex]));
+
+        if (slotBtns[slotIndex]->icon().isNull()) {
+            qWarning() << "原料图标加载失败：" << imagePath;
+        }
     }
     updateDoseColor(slotIndex);
 }
 
-// 槽位高亮（透明边框、透明文字）
+// 槽位高亮 (去除所有边框和文字排版)
 void BrewingPage::updateSlotHighlight()
 {
     for (int i = 0; i < SLOT_COUNT; ++i) {
@@ -923,11 +949,11 @@ void BrewingPage::updateSlotHighlight()
         if (i == selectedSlotIndex) {
             slotBtns[i]->setStyleSheet(
                 "QPushButton { background-color: rgba(139, 69, 19, 100); "
-                "color: transparent; border: none; border-radius: 50px; }"
+                "border: none; border-radius: 50px; }"
                 );
         } else {
             slotBtns[i]->setStyleSheet(
-                "QPushButton { background-color: transparent; color: transparent; "
+                "QPushButton { background-color: transparent; "
                 "border: none; border-radius: 50px; }"
                 "QPushButton:hover { background-color: rgba(139, 69, 19, 80); }"
                 "QPushButton:pressed { background-color: rgba(139, 69, 19, 150); }"
