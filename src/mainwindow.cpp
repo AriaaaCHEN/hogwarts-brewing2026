@@ -530,18 +530,6 @@ MainWindow::MainWindow(QWidget *parent)
         &MenuDialog::accept
         );
 
-    connect(m_menuDialog, &MenuDialog::newGameClicked, this, [this]() {
-
-        m_menuDialog->accept();
-
-        GameData::instance().resetSave();
-
-        // 新游戏清空聊天历史
-        m_chatHistories.clear();
-
-        hideAllPages();
-        m_sortingHatPage->show();
-    });
 
     connect(m_menuDialog, &MenuDialog::backToTitleClicked, this, [this]() {
 

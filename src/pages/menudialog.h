@@ -12,8 +12,7 @@ public:
 signals:
     void resumeClicked();       // 继续游戏
     void saveClicked();         // 保存游戏
-    void newGameClicked();      // 新游戏
-    void backToTitleClicked();  // 返回标题
+    void backToTitleClicked();  // 返回首页
     void exitClicked();         // 退出
 };
 
