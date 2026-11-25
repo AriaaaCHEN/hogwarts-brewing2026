@@ -253,8 +253,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_brewingPage, &BrewingPage::taskFinished, this,
             [this](int taskId, int /*stars*/) { // stars参数废弃，直接忽略
 
-                // 已移除星级累加逻辑
-
                 if (taskId == 0) {
 
                     showStory("hagrid_tut_done");
@@ -297,7 +295,6 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_storyPage, &StoryPage::continueClicked, this, [this]() {
 
         int task = GameData::instance().save().currentTask;
-
         Q_UNUSED(task);
 
         // 获取当前正在播放的剧情节点
@@ -327,9 +324,28 @@ MainWindow::MainWindow(QWidget *parent)
 
             showBrewing(1);
         }
+        else if (currentNode == "hermione_meet_1") {
+
+            showStory("hermione_meet_2");
+        }
+        else if (currentNode == "hermione_meet_2") {
+
+            showStory("hermione_meet_3");
+        }
+        else if (currentNode == "hermione_meet_3") {
+
+            showStory("hermione_meet_4");
+        }
         else if (currentNode == "hermione_meet_4") {
 
             showStory("unlock_hint_hermione");
+        }
+        else if (currentNode == "hagrid_tut_fail" ||
+                 currentNode == "fail_task1" ||
+                 currentNode == "fail_task2") {
+
+            // 失败节点播完后，回到对应任务的操作台重试
+            showBrewing(GameData::instance().save().currentTask);
         }
         else if (currentNode == "unlock_hint_hermione") {
 
@@ -383,124 +399,65 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(m_brewingPage, &BrewingPage::navDialogClicked, this, [this]() {
 
-        // 在打开列表前刷新动态按钮
         m_chatListPage->refreshList();
 
-        QPoint globalPos =
-            m_brewingPage->mapToGlobal(
-                m_brewingPage->rect().center()
-                );
-
-        QPoint dialogPos =
-            globalPos - m_chatListPage->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_chatListPage->rect().center();
 
         m_chatListPage->move(dialogPos);
         m_chatListPage->open();
     });
 
-    connect(
-        m_chatListPage,
-        &ChatListPage::requestBack,
-        this,
-        [this]() {
-
-            m_chatListPage->accept();
-        }
-        );
+    connect(m_chatListPage, &ChatListPage::requestBack, this, [this]() {
+        m_chatListPage->accept();
+    });
 
     connect(m_chatListPage, &ChatListPage::characterSelected, this,
             [this](const QString &charId) {
 
                 m_chatListPage->hide();
-
-                // 设置当前聊天角色
                 m_chatDialog->setCharacter(charId);
-
-                // 如果当前角色正在等待请求，恢复其对应的加载状态
-                // 这里先恢复普通状态，防止上一个角色的请求影响新角色
                 m_chatDialog->setLoading(false);
 
-                QPoint globalPos =
-                    m_brewingPage->mapToGlobal(
-                        m_brewingPage->rect().center()
-                        );
-
-                QPoint dialogPos =
-                    globalPos - m_chatDialog->rect().center();
+                QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+                QPoint dialogPos = globalPos - m_chatDialog->rect().center();
 
                 m_chatDialog->move(dialogPos);
                 m_chatDialog->open();
             });
 
-    connect(m_chatDialog, &QDialog::finished, this,
-            [this](int result) {
+    connect(m_chatDialog, &QDialog::finished, this, [this](int result) {
+        Q_UNUSED(result);
+        m_chatListPage->open();
+    });
 
-                Q_UNUSED(result);
-
-                m_chatListPage->open();
-            });
-
-    connect(
-        m_chatDialog,
-        &ChatDialog::requestBack,
-        this,
-        [this]() {
-
-            m_chatDialog->accept();
-        }
-        );
+    connect(m_chatDialog, &ChatDialog::requestBack, this, [this]() {
+        m_chatDialog->accept();
+    });
 
     // ==================== 聊天消息发送与自动回复 ====================
 
     connect(m_chatDialog, &ChatDialog::sendMessage, this,
             [this](const QString &text) {
 
-                // 显示玩家发送的消息
                 m_chatDialog->appendMessage("我", text);
-
-                // 获取当前聊天角色 ID
-                QString currentChatId =
-                    m_chatDialog->getCurrentCharId();
+                QString currentChatId = m_chatDialog->getCurrentCharId();
 
                 // ==================== 赫敏：API 聊天 ====================
-
                 if (currentChatId == "hermione") {
-
-                    sendChatApiRequest(
-                        currentChatId,
-                        text
-                        );
-
+                    sendChatApiRequest(currentChatId, text);
                     return;
                 }
 
                 // ==================== 其他角色：本地假回复 ====================
-
-                // 保留原来的 1 秒延迟
-                QTimer::singleShot(1000, this,
-                                   [this, currentChatId]() {
-
-                                       // 防串台检查
-                                       if (m_chatDialog->isVisible()
-                                           && m_chatDialog->getCurrentCharId() == currentChatId) {
-
-                                           QString replySender = "对方";
-                                           QString replyText = "我听到了。";
-
-                                           // 从 characters.json 读取角色名称和随机开场白
-                                           loadCharacterChatData(
-                                               currentChatId,
-                                               replySender,
-                                               replyText
-                                               );
-
-                                           // 显示角色回复
-                                           m_chatDialog->appendMessage(
-                                               replySender,
-                                               replyText
-                                               );
-                                       }
-                                   });
+                QTimer::singleShot(1000, this, [this, currentChatId]() {
+                    if (m_chatDialog->isVisible() && m_chatDialog->getCurrentCharId() == currentChatId) {
+                        QString replySender = "对方";
+                        QString replyText = "我听到了。";
+                        loadCharacterChatData(currentChatId, replySender, replyText);
+                        m_chatDialog->appendMessage(replySender, replyText);
+                    }
+                });
             });
 
     // ==========================================
@@ -508,57 +465,37 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
 
     connect(m_brewingPage, &BrewingPage::navMenuClicked, this, [this]() {
-
-        QPoint globalPos =
-            m_brewingPage->mapToGlobal(
-                m_brewingPage->rect().center()
-                );
-
-        QPoint dialogPos =
-            globalPos - m_menuDialog->rect().center();
-
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_menuDialog->rect().center();
         m_menuDialog->move(dialogPos);
         m_menuDialog->exec();
     });
 
-    // 菜单按钮逻辑
+    connect(m_menuDialog, &MenuDialog::resumeClicked, m_menuDialog, &MenuDialog::accept);
 
-    connect(
-        m_menuDialog,
-        &MenuDialog::resumeClicked,
-        m_menuDialog,
-        &MenuDialog::accept
-        );
-
+    // 【合并自版本二】：新游戏路由逻辑
+    connect(m_menuDialog, &MenuDialog::newGameClicked, this, [this]() {
+        m_menuDialog->accept();
+        GameData::instance().resetSave();
+        m_chatHistories.clear();
+        hideAllPages();
+        m_sortingHatPage->show();
+    });
 
     connect(m_menuDialog, &MenuDialog::backToTitleClicked, this, [this]() {
-
         m_menuDialog->accept();
         showTitle();
     });
 
     connect(m_menuDialog, &MenuDialog::saveClicked, this, [this]() {
-
         if (GameData::instance().saveToDisk()) {
-
-            QMessageBox::information(
-                this,
-                "保存成功",
-                "游戏进度已成功保存！"
-                );
-
+            QMessageBox::information(this, "保存成功", "游戏进度已成功保存！");
         } else {
-
-            QMessageBox::warning(
-                this,
-                "保存失败",
-                "无法写入存档，请检查磁盘空间！"
-                );
+            QMessageBox::warning(this, "保存失败", "无法写入存档，请检查磁盘空间！");
         }
     });
 
     connect(m_menuDialog, &MenuDialog::exitClicked, this, []() {
-
         QApplication::quit();
     });
 
@@ -567,60 +504,32 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
 
     connect(m_brewingPage, &BrewingPage::navTaskClicked, this, [this]() {
-
-        int currentTask =
-            GameData::instance().save().currentTask;
-
+        int currentTask = GameData::instance().save().currentTask;
         m_taskDialog->updateTaskInfo(currentTask);
 
-        QPoint globalPos =
-            m_brewingPage->mapToGlobal(
-                m_brewingPage->rect().center()
-                );
-
-        QPoint dialogPos =
-            globalPos - m_taskDialog->rect().center();
+        QPoint globalPos = m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
+        QPoint dialogPos = globalPos - m_taskDialog->rect().center();
 
         m_taskDialog->move(dialogPos);
         m_taskDialog->exec();
     });
 
-    connect(
-        m_taskDialog,
-        &TaskDialog::resumeClicked,
-        m_taskDialog,
-        &TaskDialog::accept
-        );
+    connect(m_taskDialog, &TaskDialog::resumeClicked, m_taskDialog, &TaskDialog::accept);
 
     // ==========================================
     // 11. 其他信号
     // ==========================================
 
-    connect(
-        m_brewingPage,
-        &BrewingPage::requestBack,
-        this,
-        &MainWindow::showTitle
-        );
+    connect(m_brewingPage, &BrewingPage::requestBack, this, &MainWindow::showTitle);
 
     connect(m_brewingPage, &BrewingPage::potionBrewed, this,
             [this](const QString &recipeId, bool success) {
-
                 Q_UNUSED(recipeId);
-
                 if (!success) {
-
                     int task = GameData::instance().save().currentTask;
-
-                    if (task == 0) {
-                        showStory("hagrid_tut_fail");
-                    }
-                    else if (task == 1) {
-                        showStory("fail_task1");
-                    }
-                    else if (task == 2) {
-                        showStory("fail_task2");
-                    }
+                    if (task == 0) showStory("hagrid_tut_fail");
+                    else if (task == 1) showStory("fail_task1");
+                    else if (task == 2) showStory("fail_task2");
                 }
             });
 
@@ -634,342 +543,166 @@ MainWindow::MainWindow(QWidget *parent)
 
 // ==================== OpenAI 兼容 API 请求 ====================
 
-void MainWindow::sendChatApiRequest(
-    const QString &charId,
-    const QString &userText
-    )
+void MainWindow::sendChatApiRequest(const QString &charId, const QString &userText)
 {
     // ==================== API 配置区 ====================
-
     QString apiUrl = "...";
-
     QString apiKey = "sk-xxxx";
-
     QString modelName = "...";
 
     // ==================== 初始化聊天历史 ====================
-
-    // 每个角色只初始化一次 system 人设
     if (!m_chatHistories.contains(charId)) {
-
         QJsonArray history;
-
         QString persona;
 
         QFile file(":/assets/data/characters.json");
-
         if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-
             QJsonParseError parseError;
-
-            QJsonDocument document =
-                QJsonDocument::fromJson(file.readAll(), &parseError);
-
+            QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
             file.close();
 
-            if (parseError.error == QJsonParseError::NoError
-                && document.isObject()) {
-
-                QJsonArray characters =
-                    document.object().value("characters").toArray();
-
+            if (parseError.error == QJsonParseError::NoError && document.isObject()) {
+                QJsonArray characters = document.object().value("characters").toArray();
                 for (const QJsonValue &value : characters) {
-
-                    if (!value.isObject()) {
-                        continue;
-                    }
-
+                    if (!value.isObject()) continue;
                     QJsonObject character = value.toObject();
-
                     if (character.value("id").toString() == charId) {
-
-                        persona =
-                            character.value("persona").toString();
-
+                        persona = character.value("persona").toString();
                         break;
                     }
                 }
             }
-            else {
-
-                qDebug() << "characters.json 解析失败："
-                         << parseError.errorString();
-            }
-        }
-        else {
-
-            qDebug() << "无法打开 characters.json";
         }
 
-        // 加入 system 人设
         QJsonObject systemMessage;
-
         systemMessage.insert("role", "system");
-
-        if (persona.isEmpty()) {
-
-            persona =
-                "你是一名霍格沃茨的学生，请自然地与玩家交流。";
-        }
-
+        if (persona.isEmpty()) persona = "你是一名霍格沃茨的学生，请自然地与玩家交流。";
         systemMessage.insert("content", persona);
-
         history.append(systemMessage);
-
         m_chatHistories.insert(charId, history);
     }
 
     // ==================== 保存玩家消息 ====================
-
     QJsonObject userMessage;
-
     userMessage.insert("role", "user");
-
     userMessage.insert("content", userText);
-
     m_chatHistories[charId].append(userMessage);
 
-    // 开始加载状态
     if (m_chatDialog->getCurrentCharId() == charId) {
         m_chatDialog->setLoading(true);
     }
 
     // ==================== 本地假回复兜底 ====================
-
     auto useLocalReply = [this, charId]() {
-
         QString replySender = "对方";
-
         QString replyText = "我听到了。";
+        loadCharacterChatData(charId, replySender, replyText);
+        if (replyText.isEmpty()) replyText = "我听到了。";
 
-        // 使用原有函数读取本地随机回复
-        loadCharacterChatData(
-            charId,
-            replySender,
-            replyText
-            );
-
-        if (replyText.isEmpty()) {
-            replyText = "我听到了。";
-        }
-
-        // 保存本地回复到历史记录
         QJsonObject assistantMessage;
-
         assistantMessage.insert("role", "assistant");
-
         assistantMessage.insert("content", replyText);
-
         m_chatHistories[charId].append(assistantMessage);
 
-        // 防止切换角色后出现串台
         if (m_chatDialog->getCurrentCharId() == charId) {
-
             if (m_chatDialog->isVisible()) {
-
-                m_chatDialog->appendMessage(
-                    replySender,
-                    replyText
-                    );
+                m_chatDialog->appendMessage(replySender, replyText);
             }
-
             m_chatDialog->setLoading(false);
         }
     };
 
     // ==================== 检查 API Key ====================
-
-    // 没有真实 API Key 时，绝对不发送网络请求
     if (apiKey.contains("xxxx")) {
-
         qDebug() << "当前没有配置真实 API Key，使用本地假回复。";
-
-        // 保留原来的 1 秒延迟
         QTimer::singleShot(1000, this, useLocalReply);
-
         return;
     }
 
     // ==================== 构建 POST 请求 ====================
-
     QNetworkRequest request{QUrl(apiUrl)};
-
-    request.setHeader(
-        QNetworkRequest::ContentTypeHeader,
-        "application/json"
-        );
-
-    request.setRawHeader(
-        "Authorization",
-        QString("Bearer %1").arg(apiKey).toUtf8()
-        );
-
-    // 设置网络请求超时时间：30 秒
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    request.setRawHeader("Authorization", QString("Bearer %1").arg(apiKey).toUtf8());
     request.setTransferTimeout(30000);
 
-    // 构建请求 JSON
     QJsonObject requestBody;
-
     requestBody.insert("model", modelName);
-
-    // 发送完整上下文
-    requestBody.insert(
-        "messages",
-        m_chatHistories.value(charId)
-        );
-
+    requestBody.insert("messages", m_chatHistories.value(charId));
     requestBody.insert("temperature", 0.7);
 
-    // 转换为 JSON 字节数据
     QJsonDocument requestDocument(requestBody);
-
-    QByteArray requestData =
-        requestDocument.toJson(QJsonDocument::Compact);
+    QByteArray requestData = requestDocument.toJson(QJsonDocument::Compact);
 
     qDebug() << "正在向 AI API 发送请求，角色：" << charId;
 
-    // ==================== 发送异步网络请求 ====================
-
-    QNetworkReply *reply = m_networkManager->post(
-        request,
-        requestData
-        );
+    QNetworkReply *reply = m_networkManager->post(request, requestData);
 
     // ==================== 处理服务器响应 ====================
+    connect(reply, &QNetworkReply::finished, this, [this, reply, charId, useLocalReply]() {
+        QByteArray responseData = reply->readAll();
 
-    connect(
-        reply,
-        &QNetworkReply::finished,
-        this,
-        [this, reply, charId, useLocalReply]() {
-
-            // 读取响应数据
-            QByteArray responseData = reply->readAll();
-
-            // 检查网络错误
-            if (reply->error() != QNetworkReply::NoError) {
-
-                qDebug() << "AI API 网络请求失败："
-                         << reply->errorString();
-
-                reply->deleteLater();
-
-                // 网络失败，使用本地假回复
-                useLocalReply();
-
-                return;
-            }
-
-            // 解析 JSON
-            QJsonParseError parseError;
-
-            QJsonDocument responseDocument =
-                QJsonDocument::fromJson(
-                    responseData,
-                    &parseError
-                    );
-
-            if (parseError.error != QJsonParseError::NoError
-                || !responseDocument.isObject()) {
-
-                qDebug() << "AI API 返回 JSON 解析失败："
-                         << parseError.errorString();
-
-                reply->deleteLater();
-
-                useLocalReply();
-
-                return;
-            }
-
-            QJsonObject responseObject =
-                responseDocument.object();
-
-            // 检查 API 是否返回错误
-            if (responseObject.contains("error")) {
-
-                QJsonObject errorObject =
-                    responseObject.value("error").toObject();
-
-                qDebug() << "AI API 返回错误："
-                         << errorObject.value("message").toString();
-
-                reply->deleteLater();
-
-                useLocalReply();
-
-                return;
-            }
-
-            // 获取 choices 数组
-            QJsonArray choices =
-                responseObject.value("choices").toArray();
-
-            if (choices.isEmpty()
-                || !choices.first().isObject()) {
-
-                qDebug() << "AI API 没有返回有效 choices。";
-
-                reply->deleteLater();
-
-                useLocalReply();
-
-                return;
-            }
-
-            // 获取 message 对象
-            QJsonObject choiceObject =
-                choices.first().toObject();
-
-            QJsonObject messageObject =
-                choiceObject.value("message").toObject();
-
-            // 获取 assistant 回复
-            QString aiReply =
-                messageObject.value("content").toString().trimmed();
-
-            if (aiReply.isEmpty()) {
-
-                qDebug() << "AI API 返回内容为空。";
-
-                reply->deleteLater();
-
-                useLocalReply();
-
-                return;
-            }
-
+        if (reply->error() != QNetworkReply::NoError) {
+            qDebug() << "AI API 网络请求失败：" << reply->errorString();
             reply->deleteLater();
-
-            // ==================== 保存 AI 回复 ====================
-
-            QJsonObject assistantMessage;
-
-            assistantMessage.insert("role", "assistant");
-
-            assistantMessage.insert("content", aiReply);
-
-            m_chatHistories[charId].append(assistantMessage);
-
-            qDebug() << "AI 回复成功，角色：" << charId;
-
-            // ==================== 更新聊天界面 ====================
-
-            // 防止切换角色后出现串台
-            if (m_chatDialog->getCurrentCharId() == charId) {
-
-                if (m_chatDialog->isVisible()) {
-
-                    m_chatDialog->appendMessage(
-                        "赫敏",
-                        aiReply
-                        );
-                }
-
-                m_chatDialog->setLoading(false);
-            }
+            useLocalReply();
+            return;
         }
-        );
+
+        QJsonParseError parseError;
+        QJsonDocument responseDocument = QJsonDocument::fromJson(responseData, &parseError);
+
+        if (parseError.error != QJsonParseError::NoError || !responseDocument.isObject()) {
+            qDebug() << "AI API 返回 JSON 解析失败：" << parseError.errorString();
+            reply->deleteLater();
+            useLocalReply();
+            return;
+        }
+
+        QJsonObject responseObject = responseDocument.object();
+
+        if (responseObject.contains("error")) {
+            QJsonObject errorObject = responseObject.value("error").toObject();
+            qDebug() << "AI API 返回错误：" << errorObject.value("message").toString();
+            reply->deleteLater();
+            useLocalReply();
+            return;
+        }
+
+        QJsonArray choices = responseObject.value("choices").toArray();
+        if (choices.isEmpty() || !choices.first().isObject()) {
+            qDebug() << "AI API 没有返回有效 choices。";
+            reply->deleteLater();
+            useLocalReply();
+            return;
+        }
+
+        QJsonObject choiceObject = choices.first().toObject();
+        QJsonObject messageObject = choiceObject.value("message").toObject();
+        QString aiReply = messageObject.value("content").toString().trimmed();
+
+        if (aiReply.isEmpty()) {
+            qDebug() << "AI API 返回内容为空。";
+            reply->deleteLater();
+            useLocalReply();
+            return;
+        }
+
+        reply->deleteLater();
+
+        QJsonObject assistantMessage;
+        assistantMessage.insert("role", "assistant");
+        assistantMessage.insert("content", aiReply);
+        m_chatHistories[charId].append(assistantMessage);
+
+        qDebug() << "AI 回复成功，角色：" << charId;
+
+        if (m_chatDialog->getCurrentCharId() == charId) {
+            if (m_chatDialog->isVisible()) {
+                m_chatDialog->appendMessage("赫敏", aiReply); // 注：这里后续如果接其他人，记得把"赫敏"改成动态名字
+            }
+            m_chatDialog->setLoading(false);
+        }
+    });
 }
 
 
@@ -1007,6 +740,13 @@ void MainWindow::showTitle()
         m_brewingPage->pauseBrewing();
     }
 
+    // 返回标题页时清除剧情节点；仅在确实清除了节点时写盘，
+    // 避免程序启动时 showTitle() 覆盖已有存档。
+    if (!GameData::instance().save().currentNode.isEmpty()) {
+        GameData::instance().save().currentNode.clear();
+        GameData::instance().saveToDisk();
+    }
+
     hideAllPages();
 
     m_titlePage->refreshContinueState();
@@ -1033,6 +773,10 @@ void MainWindow::showStory(const QString &nodeId)
         m_brewingPage->pauseBrewing();
     }
 
+    // 记录当前剧情节点，确保中途退出后可以从该节点继续。
+    GameData::instance().save().currentNode = nodeId;
+    GameData::instance().saveToDisk();
+
     hideAllPages();
 
     m_storyPage->setNode(nodeId);
@@ -1046,6 +790,12 @@ void MainWindow::showBrewing(int taskId)
 {
     if (m_brewingPage) {
         m_brewingPage->pauseBrewing();
+    }
+
+    // 进入操作台后不再处于剧情节点，清除并同步存档。
+    if (!GameData::instance().save().currentNode.isEmpty()) {
+        GameData::instance().save().currentNode.clear();
+        GameData::instance().saveToDisk();
     }
 
     hideAllPages();
@@ -1076,23 +826,24 @@ void MainWindow::continueGame()
 {
     if (GameData::instance().loadFromDisk()) {
 
+        // 如果上次退出时正在播放剧情，优先恢复剧情节点。
+        QString savedNode = GameData::instance().save().currentNode;
+        if (!savedNode.isEmpty()) {
+            showStory(savedNode);
+            return;
+        }
+
         int task = GameData::instance().save().currentTask;
 
         if (task == 0) {
-
             showBrewing(0);
-
         } else if (task == 1 || task == 2) {
-
             showBrewing(task);
-
         } else {
-
             showStory("ending_1");
         }
 
     } else {
-
         showSorting();
     }
 }
@@ -1107,7 +858,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
         QWidget *page = qobject_cast<QWidget *>(watched);
 
         if (page) {
-
             // 阻断窗口直接关闭
             event->ignore();
 
@@ -1120,7 +870,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
                 );
 
             if (ret == QMessageBox::Yes) {
-
                 QApplication::quit();
             }
 

@@ -259,7 +259,7 @@ BrewingPage::BrewingPage(QWidget *parent)
 
     // 进度条
     brewProgressBar = new QProgressBar(this);
-    brewProgressBar->setGeometry(490, 650, 300, 30);
+    brewProgressBar->setGeometry(419, 653, 442, 30);
     brewProgressBar->setRange(0, 100);
     brewProgressBar->setValue(0);
     brewProgressBar->setTextVisible(true);

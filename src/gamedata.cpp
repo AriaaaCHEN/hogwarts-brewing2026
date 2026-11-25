@@ -1,5 +1,6 @@
 #include "gamedata.h"
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -49,80 +50,161 @@ void GameData::loadAll() {
     // 1. 解析 Recipes 并做字段级校验
     QJsonArray recipeArray = rootObj.value("recipes").toArray();
     for (const QJsonValue &value : recipeArray) {
+        if (!value.isObject()) {
+            qWarning() << "校验失败：配方数据不是对象，已丢弃！";
+            continue;
+        }
+
         QJsonObject obj = value.toObject();
         Recipe r;
-        r.id = obj.value("id").toString();
+        r.id = obj.value("id").toString().trimmed();
         r.name = obj.value("name").toString();
         r.color = obj.value("color").toString();
         r.brewSeconds = obj.value("brewSeconds").toInt(5);
 
         if (r.id.isEmpty()) {
-            qWarning() << "校验失败：发现没有 id 的配方！";
+            qWarning() << "校验失败：发现没有 id 的配方，已丢弃！";
             continue;
         }
         if (r.brewSeconds <= 0) {
-            qWarning() << "校验失败：配方" << r.id << "的熬制时间不正确！";
+            qWarning() << "校验失败：配方" << r.id << "的熬制时间不正确，已丢弃！";
+            continue;
         }
 
-        QJsonArray ingArray = obj.value("ingredients").toArray();
+        bool recipeValid = true;
+        QJsonValue ingredientsValue = obj.value("ingredients");
+        if (!ingredientsValue.isArray()) {
+            qWarning() << "校验失败：配方" << r.id << "的 ingredients 不是数组，已丢弃！";
+            continue;
+        }
+
+        QJsonArray ingArray = ingredientsValue.toArray();
         for (const QJsonValue &ingValue : ingArray) {
+            if (!ingValue.isObject()) {
+                recipeValid = false;
+                break;
+            }
+
             QJsonObject ingObj = ingValue.toObject();
             IngredientRule rule;
-            rule.id = ingObj.value("id").toString();
-            rule.slotIndex = ingObj.value("slotIndex").toInt();
-            rule.minDose = ingObj.value("minDose").toInt();
-            rule.maxDose = ingObj.value("maxDose").toInt();
+            rule.id = ingObj.value("id").toString().trimmed();
+            rule.slotIndex = ingObj.value("slotIndex").toInt(-1);
+            rule.minDose = ingObj.value("minDose").toInt(1);
+            rule.maxDose = ingObj.value("maxDose").toInt(1);
 
-            if (rule.slotIndex < 0 || rule.slotIndex > 3 || rule.minDose > rule.maxDose || rule.id.isEmpty()) {
+            if (rule.slotIndex < 0 || rule.slotIndex > 3 ||
+                rule.minDose < 0 || rule.maxDose < rule.minDose || rule.id.isEmpty()) {
                 qWarning() << "校验失败：配方" << r.id << "的原料规则错误！";
+                recipeValid = false;
+                break;
             }
 
             r.ingredients.append(rule);
         }
 
-        QJsonArray stirArray = obj.value("stirSteps").toArray();
-        for (const QJsonValue &stirValue : stirArray) {
-            QJsonObject stirObj = stirValue.toObject();
+        if (!recipeValid) {
+            qWarning() << "配方" << r.id << "包含非法原料规则，已整体丢弃！";
+            continue;
+        }
+
+        QJsonValue stirValue = obj.value("stirSteps");
+        if (!stirValue.isUndefined() && !stirValue.isArray()) {
+            qWarning() << "校验失败：配方" << r.id << "的 stirSteps 不是数组，已丢弃！";
+            continue;
+        }
+
+        QJsonArray stirArray = stirValue.toArray();
+        for (const QJsonValue &stirItem : stirArray) {
+            if (!stirItem.isObject()) {
+                recipeValid = false;
+                break;
+            }
+
+            QJsonObject stirObj = stirItem.toObject();
             StirStep step;
-            step.afterSlot = stirObj.value("afterSlot").toInt();
-            step.times = stirObj.value("times").toInt();
+            step.afterSlot = stirObj.value("afterSlot").toInt(-2);
+            step.times = stirObj.value("times").toInt(0);
 
             if (step.afterSlot < -1 || step.afterSlot > 3 || step.times < 1) {
                 qWarning() << "校验失败：配方" << r.id << "的搅拌规则错误！";
+                recipeValid = false;
+                break;
             }
 
             r.stirSteps.append(step);
         }
+
+        if (!recipeValid) {
+            qWarning() << "配方" << r.id << "包含非法搅拌规则，已整体丢弃！";
+            continue;
+        }
+
         m_recipes.append(r);
     }
 
     // 2. 解析 Tasks 并检查引用的配方 id 是否存在
     QJsonArray taskArray = rootObj.value("tasks").toArray();
     for (const QJsonValue &value : taskArray) {
+        if (!value.isObject()) {
+            qWarning() << "校验失败：任务数据不是对象，已丢弃！";
+            continue;
+        }
+
         QJsonObject obj = value.toObject();
         TaskDef t;
-        t.taskId = obj.value("taskId").toInt();
-        t.name = obj.value("name").toString();
+        t.taskId = obj.value("taskId").toInt(-1);
+        t.name = obj.value("name").toString().trimmed();
 
-        QJsonArray targetArray = obj.value("targets").toArray();
+        if (t.taskId < 0 || t.name.isEmpty()) {
+            qWarning() << "校验失败：任务 ID 或名称无效，已丢弃！";
+            continue;
+        }
+
+        QJsonValue targetsValue = obj.value("targets");
+        if (!targetsValue.isArray()) {
+            qWarning() << "校验失败：任务" << t.taskId << "的 targets 不是数组，已丢弃！";
+            continue;
+        }
+
+        bool taskValid = true;
+        QJsonArray targetArray = targetsValue.toArray();
         for (const QJsonValue &targetValue : targetArray) {
+            if (!targetValue.isObject()) {
+                taskValid = false;
+                break;
+            }
+
             QJsonObject targetObj = targetValue.toObject();
-            QString recipeId = targetObj.value("recipe").toString();
-            int count = targetObj.value("count").toInt();
+            QString recipeId = targetObj.value("recipe").toString().trimmed();
+            int count = targetObj.value("count").toInt(0);
 
             bool found = false;
             for (const auto &r : m_recipes) {
-                if (r.id == recipeId) { found = true; break; }
+                if (r.id == recipeId) {
+                    found = true;
+                    break;
+                }
             }
+
             if (!found) {
                 qWarning() << "校验失败：任务" << t.taskId << "引用了不存在的配方 id:" << recipeId;
+                taskValid = false;
+                break;
             }
             if (count <= 0) {
                 qWarning() << "校验失败：任务" << t.taskId << "的配方数量必须大于0";
+                taskValid = false;
+                break;
             }
 
             t.targets.append({recipeId, count});
         }
+
+        if (!taskValid || t.targets.isEmpty()) {
+            qWarning() << "任务" << t.taskId << "包含非法目标数据或没有目标，已整体丢弃！";
+            continue;
+        }
+
         m_tasks.append(t);
     }
 
@@ -135,7 +217,9 @@ void GameData::resetSave() {
     // 不仅清空内存，还要删掉磁盘上的 save.json
     QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
     if (QFile::exists(savePath)) {
-        QFile::remove(savePath);
+        if (!QFile::remove(savePath)) {
+            qWarning() << "旧存档删除失败！";
+        }
     }
 
     qDebug() << "存档已彻底重置（含磁盘文件）";
@@ -169,18 +253,28 @@ bool GameData::loadFromDisk() {
     }
 
     m_save.house = house;
-    m_save.currentTask = obj.value("currentTask").toInt(0);
+    m_save.currentTask = qMax(0, obj.value("currentTask").toInt(0));
+    m_save.currentNode = obj.value("currentNode").toString();
 
     m_save.unlockedChars.clear();
     for (const QJsonValue &c : obj.value("unlockedChars").toArray()) {
-        m_save.unlockedChars.append(c.toString());
+        if (c.isString() && !c.toString().isEmpty()) {
+            m_save.unlockedChars.append(c.toString());
+        }
     }
 
     m_save.bottleProgress.clear();
     QJsonObject progressObj = obj.value("bottleProgress").toObject();
     for (auto it = progressObj.begin(); it != progressObj.end(); ++it) {
-        int count = it.value().toInt();
-        if (count >= 0) m_save.bottleProgress[it.key()] = count; // 瓶数非负校验
+        if (!it.value().isDouble()) {
+            continue;
+        }
+        int count = it.value().toInt(-1);
+        if (count >= 0) {
+            m_save.bottleProgress[it.key()] = count;
+        } else {
+            qWarning() << "存档中的瓶数为负数或无效，已忽略：" << it.key();
+        }
     }
 
     return true;
@@ -190,6 +284,7 @@ bool GameData::saveToDisk() {
     QJsonObject saveObj;
     saveObj["house"] = m_save.house;
     saveObj["currentTask"] = m_save.currentTask;
+    saveObj["currentNode"] = m_save.currentNode;
 
     QJsonArray charArray;
     for (const QString &c : m_save.unlockedChars) charArray.append(c);
@@ -197,26 +292,33 @@ bool GameData::saveToDisk() {
 
     QJsonObject progressObj;
     for (auto it = m_save.bottleProgress.begin(); it != m_save.bottleProgress.end(); ++it) {
-        progressObj[it.key()] = it.value();
+        if (it.value() >= 0) {
+            progressObj[it.key()] = it.value();
+        }
     }
     saveObj["bottleProgress"] = progressObj;
 
     QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
-    QString tempPath = savePath + ".tmp"; // 用临时文件保护
-
-    QFile file(tempPath);
-    if (file.open(QIODevice::WriteOnly)) {
-        qint64 bytes = file.write(QJsonDocument(saveObj).toJson());
-        file.close();
-        if (bytes > 0) {
-            QFile::remove(savePath);
-            if (QFile::rename(tempPath, savePath)) {
-                return true;
-            }
-        }
+    QSaveFile file(savePath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "存档文件打开失败：" << file.errorString();
+        return false;
     }
-    qWarning() << "存档保存失败！";
-    return false;
+
+    QByteArray data = QJsonDocument(saveObj).toJson();
+    qint64 bytes = file.write(data);
+    if (bytes != data.size()) {
+        qWarning() << "存档写入失败：" << file.errorString();
+        file.cancelWriting();
+        return false;
+    }
+
+    if (!file.commit()) {
+        qWarning() << "存档提交失败：" << file.errorString();
+        return false;
+    }
+
+    return true;
 }
 
 bool GameData::hasSave() {
@@ -225,8 +327,13 @@ bool GameData::hasSave() {
     if (!file.exists()) return false;
 
     if (!file.open(QIODevice::ReadOnly)) return false;
-    QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    QJsonParseError parseError;
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
     file.close();
+
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        return false;
+    }
 
     // 严格校验
     QJsonObject obj = doc.object();
