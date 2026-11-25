@@ -36,6 +36,7 @@ struct TaskDef {
 struct SaveData {
     QString house;
     int currentTask = 0;
+    QString currentNode;
     QList<QString> unlockedChars;
 
     // 记录单瓶进度
