@@ -17,6 +17,7 @@
 #include <QJsonArray>
 #include <QRandomGenerator>
 #include <QList>
+#include <QPair>
 
 ChatDialog::ChatDialog(QWidget *parent)
     : QDialog(parent)
@@ -181,7 +182,45 @@ void ChatDialog::setCharacter(const QString &charId)
 
     // 重置聊天区域高度，自适应变化
     m_contentWidget->setMinimumHeight(m_scrollArea->height());
-    appendMessage(characterName, greeting);
+
+    m_characterName = characterName;
+    appendMessage(m_characterName, greeting);
+}
+
+// ==================== 按已有历史重绘消息 ====================
+void ChatDialog::setHistory(const QJsonArray &history)
+{
+    // 收集 user / assistant 消息，system 人设不显示在气泡里
+    QList<QPair<QString, QString>> messages;
+
+    for (const QJsonValue &value : history) {
+        if (!value.isObject()) continue;
+
+        const QJsonObject message = value.toObject();
+        const QString role = message.value("role").toString();
+        const QString content = message.value("content").toString().trimmed();
+
+        if (content.isEmpty()) continue;
+
+        if (role == "user") {
+            messages.append(qMakePair(QString("我"), content));
+        } else if (role == "assistant") {
+            messages.append(qMakePair(m_characterName, content));
+        }
+    }
+
+    // 没有历史时保持 setCharacter 里画的开场白
+    if (messages.isEmpty()) return;
+
+    const QList<QLabel *> oldMessages =
+        m_contentWidget->findChildren<QLabel *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QLabel *label : oldMessages) { delete label; }
+
+    m_currentY = 10;
+
+    for (const auto &message : messages) {
+        appendMessage(message.first, message.second);
+    }
 }
 
 QString ChatDialog::getCurrentCharId() const

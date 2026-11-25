@@ -8,3 +8,7 @@ CMakeLists.txt.user
 Thumbs.db
 .DS_Store
 build/
+
+# 本地 API 配置（含密钥），禁止提交
+config.ini
+*.ini.local

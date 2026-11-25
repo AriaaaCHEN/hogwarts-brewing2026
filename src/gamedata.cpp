@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QCoreApplication>
+#include <QRandomGenerator>
 #include <QDebug>
 
 GameData& GameData::instance() {
@@ -29,6 +30,9 @@ TaskDef GameData::taskById(int taskId) {
 void GameData::loadAll() {
     m_recipes.clear();
     m_tasks.clear();
+
+    // 角色数据单独加载，缺少也不影响主线流程
+    loadCharacters();
 
     QFile file(":/assets/data/recipes.json");
     if (!file.open(QIODevice::ReadOnly)) {
@@ -211,8 +215,68 @@ void GameData::loadAll() {
     qDebug() << "成功加载配方:" << m_recipes.size() << "个, 任务:" << m_tasks.size() << "个";
 }
 
-void GameData::resetSave() {
-    m_save = SaveData();
+// ==================== 角色数据 ====================
+
+void GameData::loadCharacters() {
+    m_characters = QJsonArray();
+
+    QFile file(":/assets/data/characters.json");
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "错误：无法打开 characters.json！";
+        return;
+    }
+
+    QJsonParseError parseError;
+    QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    file.close();
+
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        qWarning() << "characters.json 解析失败：" << parseError.errorString();
+        return;
+    }
+
+    m_characters = doc.object().value("characters").toArray();
+    qDebug() << "成功加载角色:" << m_characters.size() << "个";
+}
+
+QJsonObject GameData::characterById(const QString& charId) const {
+    for (const QJsonValue &value : m_characters) {
+        if (!value.isObject()) continue;
+        QJsonObject character = value.toObject();
+        if (character.value("id").toString() == charId) {
+            return character;
+        }
+    }
+    return QJsonObject();
+}
+
+QString GameData::getCharacterName(const QString& charId) const {
+    const QJsonObject character = characterById(charId);
+    const QString name = character.value("name").toString();
+    return name.isEmpty() ? QString("对方") : name;
+}
+
+QString GameData::getCharacterPersona(const QString& charId) const {
+    const QJsonObject character = characterById(charId);
+    const QString persona = character.value("persona").toString().trimmed();
+    if (persona.isEmpty()) {
+        return QString("你是一名霍格沃茨的学生，请自然地与玩家交流。");
+    }
+    return persona;
+}
+
+QString GameData::getRandomOpener(const QString& charId) const {
+    const QJsonArray openers = characterById(charId).value("openers").toArray();
+    if (openers.isEmpty()) {
+        return QString("你好。");
+    }
+    const int index = QRandomGenerator::global()->bounded(static_cast<int>(openers.size()));
+    const QString text = openers.at(index).toString();
+    return text.isEmpty() ? QString("你好。") : text;
+}
+
+
+void GameData::resetSave() {    m_save = SaveData();
 
     // 不仅清空内存，还要删掉磁盘上的 save.json
     QString savePath = QCoreApplication::applicationDirPath() + "/save.json";

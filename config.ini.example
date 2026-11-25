@@ -1,0 +1,17 @@
+; 复制本文件为 config.ini，放到可执行文件（exe）同目录，再填入真实值。
+; config.ini 已被 .gitignore 忽略，不要提交到仓库。
+
+[api]
+url=https://ark.cn-beijing.volces.com/api/v3/chat/completions
+key=在这里填你的 API Key
+model=在这里填你的接入点 ID（ep- 开头）
+timeout=30000
+temperature=0.7
+
+[chat]
+; 每个角色保留最近多少轮对话（一问一答算一轮），防止上下文过长
+historyLimit=12
+; 请求失败时是否用本地台词兜底，保证界面不卡死
+fallbackOnError=true
+; 重新进入聊天时是否回放该角色已有聊天记录
+restoreHistory=true

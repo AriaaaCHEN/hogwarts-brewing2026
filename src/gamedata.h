@@ -5,6 +5,8 @@
 #include <QList>
 #include <QPair>
 #include <QMap>
+#include <QJsonArray>
+#include <QJsonObject>
 
 struct IngredientRule {
     QString id;
@@ -59,11 +61,20 @@ public:
 
     void resetSave(); // 👇 彻底重置存档方法
 
+    // ---------- 角色数据（来自 characters.json） ----------
+    QString getCharacterName(const QString& charId) const;
+    QString getCharacterPersona(const QString& charId) const;
+    QString getRandomOpener(const QString& charId) const;
+
 private:
     GameData() = default;
     SaveData m_save;
     QList<Recipe> m_recipes;
     QList<TaskDef> m_tasks;
+    QJsonArray m_characters;
+
+    void loadCharacters();
+    QJsonObject characterById(const QString& charId) const;
 };
 
 #endif // GAMEDATA_H
