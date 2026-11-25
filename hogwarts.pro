@@ -12,6 +12,7 @@ msvc:QMAKE_CXXFLAGS += -utf-8
 
 SOURCES += \
     main.cpp \
+    src/arkclient.cpp \
     src/mainwindow.cpp \
     src/gamedata.cpp \
     src/pages/chatdialog.cpp \
@@ -27,6 +28,7 @@ SOURCES += \
     src/pages/dialogpage.cpp
 
 HEADERS += \
+    src/arkclient.h \
     src/mainwindow.h \
     src/gamedata.h \
     src/pages/chatdialog.h \

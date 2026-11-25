@@ -4,6 +4,7 @@
 
 #include <QDialog>
 #include <QString>
+#include <QJsonArray>
 
 class QLabel;
 class QPushButton;
@@ -27,6 +28,9 @@ public:
     // 追加一条聊天消息
     void appendMessage(const QString &sender, const QString &text);
 
+    // 按已有对话历史重绘消息列表（system 消息会被跳过）
+    void setHistory(const QJsonArray &history);
+
     // 设置聊天请求加载状态
     void setLoading(bool isLoading);
 
@@ -43,6 +47,9 @@ private:
     QPushButton *m_sendButton;
 
     QString m_currentCharId;
+
+    // 当前角色显示名（用于消息署名）
+    QString m_characterName = "对方";
 
     int m_currentY = 10;
 };
