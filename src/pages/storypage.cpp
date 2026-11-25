@@ -95,12 +95,17 @@ void StoryPage::setNode(const QString& nodeId) {
     m_currentLines.clear();
     m_currentLineIndex = 0;
 
-    // 👇 动态切换背景图（目前为了测试，全部用分院帽背景，以后可以改）
-    if (nodeId.startsWith("hagrid_") || nodeId.startsWith("task1_")) {
-        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); // 以后换成海格的图
-    } else if (nodeId.startsWith("hermione_")) {
-        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); // 以后换成赫敏的图
-    } else {
+    // 👇 动态切换背景图
+    if (nodeId.startsWith("hagrid_") || nodeId.startsWith("task1_") || nodeId.startsWith("fail_task1")) {
+        // 海格的剧情，用海格的专属背景
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_wizard_dialog.png");
+    } 
+    else if (nodeId.startsWith("hermione_") || nodeId.startsWith("task2_")) {
+        // 赫敏的剧情，暂时用分院帽的图替代（以后有图了再改）
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); 
+    } 
+    else {
+        // 默认（比如分院帽、旁白等）用默认卷轴
         m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png");
     }
 

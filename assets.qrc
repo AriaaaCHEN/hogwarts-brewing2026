@@ -48,5 +48,6 @@
         <file alias="assets/images/reference/ref_story_v1.png">assets/images/backgrounds/bg_story_scene_01.png</file>
         <file alias="assets/images/reference/ref_story_v2.png">assets/images/backgrounds/bg_story_scene_02.png</file>
         <file alias="assets/images/reference/ref_sorting_v1.png">assets/images/reference/ref_sorting_result_legacy.png</file>
+                <file>assets/images/backgrounds/bg_sorting_wizard_dialog.png</file>
     </qresource>
 </RCC>
