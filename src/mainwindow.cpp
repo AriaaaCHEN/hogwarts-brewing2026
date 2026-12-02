@@ -269,22 +269,9 @@ MainWindow::MainWindow(QWidget *parent)
 
                 } else if (taskId == 2) {
 
-                    // 任务二做完，根据玩家学院决定播放哪个剧情
-                    QString house = GameData::instance().save().house;
-                    QString nodeId = "house_first_g";
-
-                    if (house == "slytherin") {
-                        nodeId = "house_first_s";
-                    }
-                    else if (house == "ravenclaw") {
-                        nodeId = "house_first_r";
-                    }
-                    else if (house == "hufflepuff") {
-                        nodeId = "house_first_h";
-                    }
-
+                    // 任务二做完直接进结尾，学院同学那句已经删掉
                     GameData::instance().save().currentTask = 3;
-                    showStory(nodeId);
+                    showStory("ending_1");
                 }
 
                 // 保存任务进度
@@ -357,17 +344,6 @@ MainWindow::MainWindow(QWidget *parent)
         else if (currentNode == "task2_open") {
 
             showBrewing(2);
-        }
-        else if (currentNode == "house_first_g" ||
-                 currentNode == "house_first_s" ||
-                 currentNode == "house_first_r" ||
-                 currentNode == "house_first_h") {
-
-            showStory("unlock_hint_house");
-        }
-        else if (currentNode == "unlock_hint_house") {
-
-            showStory("ending_1");
         }
         else if (currentNode == "ending_1") {
 
