@@ -1,4 +1,3 @@
-
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
@@ -20,7 +19,6 @@ class ChatDialog;
 class MenuDialog;
 class TaskDialog;
 
-class QNetworkAccessManager;
 class ArkHttpClient;
 
 class MainWindow : public QMainWindow
@@ -58,29 +56,34 @@ private:
 
     // ==================== AI 聊天 API ====================
 
-    // 网络请求管理器
-    QNetworkAccessManager *m_networkManager;
-
-    // 面向方舟接口的 HTTPS 客户端（只走 IPv4，规避 IPv6 无出口时长时间等待）
+    // 方舟接口 HTTPS 客户端；每个请求由客户端内部独立管理状态。
     ArkHttpClient *m_httpClient;
 
-    // 每个角色独立的聊天历史
+    // 每个角色独立的聊天历史。
+    // 历史同时保存到用户数据目录，程序重启后可以继续使用。
     QMap<QString, QJsonArray> m_chatHistories;
 
-    // 每个角色的请求进行标记，防止连点导致历史错乱
+    // 每个角色的请求进行标记，防止同一角色重复发送。
+    // 不同角色可以同时请求，由 ArkHttpClient 分别管理请求状态。
     QMap<QString, bool> m_isRequesting;
 
-    // 发送 OpenAI 兼容格式的 API 请求
-    void sendChatApiRequest(
-        const QString &charId,
-        const QString &userText
-        );
+    // 新游戏时递增，用于忽略旧游戏尚未结束的网络回调。
+    int m_chatHistoryGeneration = 0;
 
-    // 请求失败/未配置时的本地兜底回复
+    void loadChatHistories();
+    bool saveChatHistories() const;
+    void ensureChatHistoryInitialized(const QString &charId);
+    void trimChatHistory(QJsonArray &history, int historyLimit) const;
+
+    // 发送 OpenAI 兼容格式的 API 请求。
+    void sendChatApiRequest(const QString &charId,
+                            const QString &userText);
+
+    // 请求失败/未配置时的本地兜底回复。
     void useLocalFallbackReply(const QString &charId);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 };
 
-#endif
+#endif // MAINWINDOW_H

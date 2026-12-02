@@ -35,13 +35,12 @@ ChatDialog::ChatDialog(QWidget *parent)
     }
     m_backgroundLabel->setScaledContents(true);
 
-    // ==================== 返回按钮（透明，不遮挡背景图） ====================
+    // ==================== 返回按钮 ====================
     m_backButton = new QPushButton("返回", this);
     m_backButton->setGeometry(54, 33, 40, 40);
     m_backButton->setStyleSheet(
-        "QPushButton { background-color: transparent; border: none; color: transparent; }"
-        "QPushButton:hover { background-color: rgba(255, 255, 255, 40); border-radius: 20px; }"
-        "QPushButton:pressed { background-color: rgba(255, 255, 255, 80); border-radius: 20px; }"
+        "QPushButton { background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120); color: white; }"
+        "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }"
         );
     m_backButton->setAutoDefault(false);
     m_backButton->setDefault(false);
@@ -185,6 +184,7 @@ void ChatDialog::setCharacter(const QString &charId)
     m_contentWidget->setMinimumHeight(m_scrollArea->height());
 
     m_characterName = characterName;
+    m_currentGreeting = greeting;
     appendMessage(m_characterName, greeting);
 }
 
@@ -229,6 +229,11 @@ QString ChatDialog::getCurrentCharId() const
     return m_currentCharId;
 }
 
+QString ChatDialog::getCurrentGreeting() const
+{
+    return m_currentGreeting;
+}
+
 // ==================== 设置聊天加载状态 ====================
 void ChatDialog::setLoading(bool isLoading)
 {
@@ -255,9 +260,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     messageLabel->setWordWrap(true);
     messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 
-    // 【P2-1】按滚动区实际宽度计算，预留滚动条宽度，避免右侧气泡被裁切
-    const int usableWidth = qMax(200, m_scrollArea->width() - 20);
-    const int bubbleWidth = qMin(360, usableWidth - 16);
+    const int bubbleWidth = 360;
     messageLabel->setFixedWidth(bubbleWidth);
     messageLabel->setMargin(8);
     messageLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -265,9 +268,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     QFontMetrics fontMetrics(messageLabel->font());
     const int textWidth = bubbleWidth - 28;
     QRect textRect = fontMetrics.boundingRect(QRect(0, 0, textWidth, 10000), Qt::TextWordWrap, messageText);
-    int bubbleHeight = messageLabel->heightForWidth(bubbleWidth);
-    if (bubbleHeight <= 0) bubbleHeight = textRect.height() + 28;
-    bubbleHeight = qMax(60, bubbleHeight);
+    const int bubbleHeight = qMax(60, textRect.height() + 28);
     messageLabel->setFixedHeight(bubbleHeight);
 
     if (sender == "我") {
@@ -277,7 +278,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     }
 
     int messageX = 8;
-    if (sender == "我") { messageX = usableWidth - bubbleWidth - 8; }
+    if (sender == "我") { messageX = 432 - bubbleWidth - 8; }
 
     messageLabel->setGeometry(messageX, m_currentY, bubbleWidth, bubbleHeight);
     messageLabel->show();

@@ -25,6 +25,9 @@ public:
     // 获取当前聊天角色 ID
     QString getCurrentCharId() const;
 
+    // 获取 setCharacter() 本次显示的开场白，供 MainWindow 同步到 API 上下文。
+    QString getCurrentGreeting() const;
+
     // 追加一条聊天消息
     void appendMessage(const QString &sender, const QString &text);
 
@@ -47,6 +50,7 @@ private:
     QPushButton *m_sendButton;
 
     QString m_currentCharId;
+    QString m_currentGreeting;
 
     // 当前角色显示名（用于消息署名）
     QString m_characterName = "对方";
