@@ -95,18 +95,59 @@ void StoryPage::setNode(const QString& nodeId) {
     m_currentLines.clear();
     m_currentLineIndex = 0;
 
-    // 👇 动态切换背景图
-    if (nodeId.startsWith("hagrid_") || nodeId.startsWith("task1_") || nodeId.startsWith("fail_task1")) {
-        // 海格的剧情，用海格的专属背景
-        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_wizard_dialog.png");
-    } 
-    else if (nodeId.startsWith("hermione_") || nodeId.startsWith("task2_")) {
-        // 赫敏的剧情，暂时用分院帽的图替代（以后有图了再改）
-        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png"); 
-    } 
+    // 👇 动态切换背景图 + 对应排版
+    // 「转角撞上一个抱书的女孩」hermione_meet_1 和「她叫赫敏·格兰杰」hermione_meet_3
+    // 这两句仍然用分院帽的底图，只有这两句
+    const bool isHermioneScene =
+        nodeId.startsWith("hermione_meet")
+        && nodeId != "hermione_meet_1"
+        && nodeId != "hermione_meet_3";
+
+    if (isHermioneScene) {
+        // 第三段剧情（进阶魔药之前）：赫敏的场景插画。
+        // 这张图左上角自带羊皮纸气泡，台词要放进气泡里，继续按钮放在气泡下方。
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_story_scene_01.png");
+
+        m_textLabel->setGeometry(95, 152, 390, 135);
+        m_textLabel->setFont(QFont("Microsoft YaHei", 16));
+        m_textLabel->setStyleSheet("color: #3B2B1F; background: transparent;");
+
+        m_continueBtn->setGeometry(530, 648, 220, 52);
+        m_continueBtn->setText("继续");
+        m_continueBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
+        m_continueBtn->setStyleSheet(
+            "QPushButton { background-color: transparent; color: #F0E0BA; border: none; }"
+            "QPushButton:hover { color: #FFE9A8; background-color: rgba(255, 215, 0, 20); border-radius: 10px; }"
+            "QPushButton:pressed { color: #D8C08A; }"
+            );
+    }
     else {
-        // 默认（比如分院帽、旁白等）用默认卷轴
-        m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png");
+        // 恢复默认排版（分院帽 / 海格等场景共用）
+        m_textLabel->setGeometry(340, 450, 600, 200);
+        m_textLabel->setFont(QFont("Microsoft YaHei", 20));
+        m_textLabel->setStyleSheet("color: #3B2B1F; background: transparent; line-height: 1.5;");
+
+        m_continueBtn->setGeometry(530, 615, 230, 65);
+        m_continueBtn->setText("继续 →");
+        m_continueBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
+        m_continueBtn->setStyleSheet(
+            "QPushButton { background-color: transparent; color: #5A3A1B; border: none; }"
+            "QPushButton:hover { color: #D4AF37; background-color: rgba(255, 215, 0, 30); border-radius: 8px; }"
+            "QPushButton:pressed { color: #F5EBD2; }"
+            );
+
+        if (nodeId.startsWith("hagrid_")
+            || nodeId.startsWith("task1_")
+            || nodeId.startsWith("fail_task1")
+            || nodeId.startsWith("task2_open")
+            || nodeId.startsWith("ending_")) {
+            // 海格的剧情，用海格的专属背景（task2_open「手好多了」、结尾几段也发生在海格这里）
+            m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_wizard_dialog.png");
+        }
+        else {
+            // 默认（比如分院帽、旁白等）用默认卷轴
+            m_bgWidget->setBg(":/assets/images/backgrounds/bg_sorting_hat_dialog.png");
+        }
     }
 
     QFile file(":/assets/data/story.json");

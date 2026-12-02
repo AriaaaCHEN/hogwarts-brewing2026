@@ -63,9 +63,12 @@ TaskDialog::TaskDialog(QWidget *parent)
     m_infoScroll->setFrameShape(QFrame::NoFrame);
     m_infoScroll->setWidgetResizable(true);
     m_infoScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_infoScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    // 右侧竖条去掉：滚轮、拖拽依然能滚动，只是不显示滚动条
+    m_infoScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_infoScroll->setStyleSheet(
-        "QScrollArea { background: transparent; border: none; }");
+        "QScrollArea { background: transparent; border: none; }"
+        "QScrollBar:vertical { width: 0px; background: transparent; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }");
 
     m_infoContent = new QWidget();
     m_infoContent->setStyleSheet("background: transparent;");

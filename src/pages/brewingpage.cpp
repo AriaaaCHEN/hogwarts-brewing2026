@@ -14,7 +14,8 @@
 #include <algorithm>
 #include <QPixmap>
 #include <QIcon>
-#include <QIcon>
+#include <QFile>
+#include <QTimer>
 
 // ==================== 1. 构造函数 ====================
 
@@ -595,8 +596,6 @@ void BrewingPage::onBrewTimerTimeout()
     const bool success = checkRecipe(recipeId);
     bool saveFailed = false;
 
-    emit potionBrewed(recipeId, success);
-
     if (brewProgressBar) {
         brewProgressBar->setValue(100);
         brewProgressBar->setFormat("熬制完成：%p%");
@@ -605,12 +604,29 @@ void BrewingPage::onBrewTimerTimeout()
     if (success) {
         // 【人工3】恢复药水成品图展示，并置于最上层避免被其它控件遮挡
         QString potionImg = QString(":/assets/images/potions/potion_%1.png").arg(recipeId);
+
+        // 配方 id 和文件名不完全一致时做一次兼容：
+        // 例如 forgetfulness_potion 对应的是 potion_forgetfulness.png
+        if (!QFile::exists(potionImg)) {
+            QString shortId = recipeId;
+            if (shortId.endsWith("_potion")) {
+                shortId.chop(QStringLiteral("_potion").size());
+            }
+            const QString altImg =
+                QString(":/assets/images/potions/potion_%1.png").arg(shortId);
+            if (QFile::exists(altImg)) {
+                potionImg = altImg;
+            }
+        }
+
         QPixmap pix(potionImg);
         if (!pix.isNull() && resultImageLabel) {
             resultImageLabel->setPixmap(pix.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation));
             resultImageLabel->show();
             resultImageLabel->raise();
         }
+
+        emit potionBrewed(recipeId, true);
     } else {
         // 【人工3】失败时展示失败图
         QPixmap failPix(":/assets/images/potions/potion_failed.png");
@@ -619,6 +635,11 @@ void BrewingPage::onBrewTimerTimeout()
             resultImageLabel->show();
             resultImageLabel->raise();
         }
+
+        // 先让做坏的药水图停留 2 秒，再切到海格/分院帽的对白
+        QTimer::singleShot(2000, this, [this, recipeId]() {
+            emit potionBrewed(recipeId, false);
+        });
     }
 
     QTimer::singleShot(2000, this, [this]() {
@@ -685,7 +706,14 @@ void BrewingPage::onBrewTimerTimeout()
     }
 
     clearSlots();
-    setOperationEnabled(true);
+
+    // 成功时立刻恢复操作；失败时先让失败图停留 2 秒，这期间不让点，避免重复开熬
+    if (success) {
+        setOperationEnabled(true);
+    } else {
+        setOperationEnabled(false);
+        QTimer::singleShot(2000, this, [this]() { setOperationEnabled(true); });
+    }
 
     if (brewProgressBar) {
         brewProgressBar->setValue(0);

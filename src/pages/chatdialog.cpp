@@ -36,25 +36,31 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_backgroundLabel->setScaledContents(true);
 
     // ==================== 返回按钮 ====================
-    m_backButton = new QPushButton("返回", this);
+    // 背景图左上角已经画好了返回箭头，这里只保留透明点击区域
+    m_backButton = new QPushButton(this);
     m_backButton->setGeometry(54, 33, 40, 40);
     m_backButton->setStyleSheet(
-        "QPushButton { background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120); color: white; }"
-        "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }"
+        "QPushButton { background-color: transparent; border: none; color: transparent; }"
+        "QPushButton:hover { background-color: rgba(0, 0, 0, 60); border-radius: 10px; }"
+        "QPushButton:pressed { background-color: rgba(0, 0, 0, 100); border-radius: 10px; }"
         );
     m_backButton->setAutoDefault(false);
     m_backButton->setDefault(false);
+    m_backButton->setCursor(Qt::PointingHandCursor);
 
     // ==================== 聊天记录滚动区域 ====================
     m_scrollArea = new QScrollArea(this);
     m_scrollArea->setGeometry(24, 96, 432, 608);
     m_scrollArea->setWidgetResizable(true);
-    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    // 右侧竖条去掉：聊天变长时不再出现滚动条，滚轮仍可翻看历史
+    m_scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_scrollArea->setFrameShape(QFrame::NoFrame);
     m_scrollArea->setStyleSheet(
         "QScrollArea { background: transparent; border: none; }"
         "QScrollArea > QWidget > QWidget { background: transparent; }"
+        "QScrollBar:vertical { width: 0px; background: transparent; }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }"
         );
 
     m_contentWidget = new QWidget();
@@ -71,14 +77,17 @@ ChatDialog::ChatDialog(QWidget *parent)
         );
 
     // ==================== 发送按钮 ====================
-    m_sendButton = new QPushButton("发送", this);
+    // 背景图右下角已经画好了发送箭头，这里只保留透明点击区域
+    m_sendButton = new QPushButton(this);
     m_sendButton->setGeometry(399, 737, 35, 40);
     m_sendButton->setStyleSheet(
-        "QPushButton { background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120); color: white; }"
-        "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }"
+        "QPushButton { background-color: transparent; border: none; color: transparent; }"
+        "QPushButton:hover { background-color: rgba(0, 0, 0, 60); border-radius: 10px; }"
+        "QPushButton:pressed { background-color: rgba(0, 0, 0, 100); border-radius: 10px; }"
         );
     m_sendButton->setAutoDefault(false);
     m_sendButton->setDefault(false);
+    m_sendButton->setCursor(Qt::PointingHandCursor);
 
     // ==================== 信号槽连接 ====================
     connect(m_backButton, &QPushButton::clicked, this, &ChatDialog::requestBack);

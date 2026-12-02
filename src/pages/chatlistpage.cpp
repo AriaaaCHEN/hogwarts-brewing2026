@@ -52,13 +52,13 @@ void ChatListPage::refreshList()
     };
 
     // 【人工7】去掉红色底框，改为透明热区 + 悬停高亮
+    // 底图里已经画好了头像和名字，这里不再叠文字，只保留可点击的透明区域
     QString buttonStyle =
         "QPushButton {"
-        "background-color: transparent; border: none;"
-        "color: white; font-size: 18px;"
+        "background-color: transparent; border: none; color: transparent;"
         "}"
-        "QPushButton:hover { background-color: rgba(255, 255, 255, 50); border-radius: 10px; }"
-        "QPushButton:pressed { background-color: rgba(255, 255, 255, 90); border-radius: 10px; }";
+        "QPushButton:hover { background-color: rgba(255, 255, 255, 30); border-radius: 10px; }"
+        "QPushButton:pressed { background-color: rgba(255, 255, 255, 60); border-radius: 10px; }";
 
     const int startY = 175;
     const int buttonHeight = 117;
@@ -66,11 +66,12 @@ void ChatListPage::refreshList()
 
     for (int i = 0; i < charList.size(); ++i) {
         const CharInfo &info = charList.at(i);
-        QPushButton *btn = new QPushButton(info.name, this);
+        QPushButton *btn = new QPushButton(this);
         btn->setGeometry(56, startY + i * (buttonHeight + spacing), 368, buttonHeight);
         btn->setStyleSheet(buttonStyle);
         btn->setAutoDefault(false);
         btn->setDefault(false);
+        btn->setToolTip(info.name);
 
         connect(btn, &QPushButton::clicked, this, [this, id = info.id]() {
             emit characterSelected(id);

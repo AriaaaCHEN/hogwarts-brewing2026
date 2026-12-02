@@ -365,7 +365,9 @@ MainWindow::MainWindow(QWidget *parent)
         }
         else if (currentNode == "ending_credit") {
 
-            showTitle();
+            // 全部剧情结束：保存进度后直接退出游戏，不再回到开始页
+            GameData::instance().saveToDisk();
+            qApp->quit();
         }
         else {
 
