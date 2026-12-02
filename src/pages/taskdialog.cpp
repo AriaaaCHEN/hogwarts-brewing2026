@@ -1,8 +1,11 @@
 #include "taskdialog.h"
 #include "../gamedata.h"
 #include <QFont>
+#include <QFontMetrics>
 #include <QPainter>
 #include <QPixmap>
+#include <QScrollBar>
+#include <QFrame>
 
 // ================= 自定义背景绘制类 =================
 class TaskBackground : public QWidget {
@@ -32,6 +35,8 @@ TaskDialog::TaskDialog(QWidget *parent)
     : QDialog(parent),
     m_titleLabel(nullptr),
     m_infoLabel(nullptr),
+    m_infoScroll(nullptr),
+    m_infoContent(nullptr),
     m_resumeButton(nullptr)
 {
     setWindowTitle("任务详情");
@@ -52,13 +57,22 @@ TaskDialog::TaskDialog(QWidget *parent)
     m_titleLabel = new QLabel("当前任务", this);
     m_titleLabel->hide(); 
 
-    // 4. 任务内容
-    m_infoLabel = new QLabel(this);
-    
-    // 👇 1. 修改坐标和大小：把它往中间挪，并且范围拉宽拉高
-    // 弹窗宽 500，你要居中就在 x 上留出两边相等的空白
-    m_infoLabel->setGeometry(120, 150, 400, 480); 
-    
+    // 4. 任务内容（放进滚动区，避免文字超出弹窗宽度被裁切）
+    m_infoScroll = new QScrollArea(this);
+    m_infoScroll->setGeometry(60, 150, 380, 455);
+    m_infoScroll->setFrameShape(QFrame::NoFrame);
+    m_infoScroll->setWidgetResizable(true);
+    m_infoScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_infoScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    m_infoScroll->setStyleSheet(
+        "QScrollArea { background: transparent; border: none; }");
+
+    m_infoContent = new QWidget();
+    m_infoContent->setStyleSheet("background: transparent;");
+    m_infoScroll->setWidget(m_infoContent);
+
+    m_infoLabel = new QLabel(m_infoContent);
+
     m_infoLabel->setWordWrap(true);
     m_infoLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     m_infoLabel->setTextFormat(Qt::PlainText);
@@ -73,6 +87,7 @@ TaskDialog::TaskDialog(QWidget *parent)
         "    padding: 10px;"      // 稍微加点内边距
         "}"
         );
+    m_infoLabel->setGeometry(0, 0, 376, 455);
 
     // 5. 返回游戏按钮 (透明，盖在底部的美术字上)
     m_resumeButton = new QPushButton(this);
@@ -111,6 +126,7 @@ void TaskDialog::updateTaskInfo(int taskId)
 
     if (task.name.isEmpty()) {
         m_infoLabel->setText("暂无任务信息。");
+        relayoutInfoLabel();
         return;
     }
 
@@ -151,4 +167,31 @@ void TaskDialog::updateTaskInfo(int taskId)
         info += "\n";
     }
     m_infoLabel->setText(info);
+    relayoutInfoLabel();
+}
+
+// ==================== 4. 重新计算内容标签高度（不使用布局管理器） ====================
+
+void TaskDialog::relayoutInfoLabel()
+{
+    if (!m_infoScroll || !m_infoLabel || !m_infoContent) return;
+
+    // 让出竖向滚动条的宽度，保证文字不会被右侧裁掉
+    const int viewW = qMax(200, m_infoScroll->width() - 20);
+    const int viewH = qMax(100, m_infoScroll->viewport()->height());
+
+    // 用与样式表一致的字体（18px 加粗）来量高度，避免样式尚未生效时算小了裁字
+    QFont measureFont = m_infoLabel->font();
+    measureFont.setPixelSize(18);
+    measureFont.setBold(true);
+    const QFontMetrics fm(measureFont);
+
+    int textH = fm.boundingRect(QRect(0, 0, viewW - 24, 100000), Qt::TextWordWrap, m_infoLabel->text()).height();
+    // 补上样式表 padding 和一点余量，宁可多留白也不要裁字
+    textH = qMax(textH + 26, viewH);
+
+    m_infoLabel->setGeometry(0, 0, viewW, textH);
+    m_infoContent->setMinimumHeight(textH);
+
+    if (m_infoScroll->verticalScrollBar()) m_infoScroll->verticalScrollBar()->setValue(0);
 }

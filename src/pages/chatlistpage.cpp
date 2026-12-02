@@ -51,12 +51,14 @@ void ChatListPage::refreshList()
         {"harry", "哈利"}, {"hermione", "赫敏"}, {"ron", "罗恩"}, {"draco", "马尔福"}
     };
 
+    // 【人工7】去掉红色底框，改为透明热区 + 悬停高亮
     QString buttonStyle =
         "QPushButton {"
-        "background-color: rgba(255, 0, 0, 80); border: 1px solid rgba(255, 255, 255, 120);"
-        "color: white; font-size: 18px; border-radius: 10px;"
+        "background-color: transparent; border: none;"
+        "color: white; font-size: 18px;"
         "}"
-        "QPushButton:hover { background-color: rgba(255, 0, 0, 130); }";
+        "QPushButton:hover { background-color: rgba(255, 255, 255, 50); border-radius: 10px; }"
+        "QPushButton:pressed { background-color: rgba(255, 255, 255, 90); border-radius: 10px; }";
 
     const int startY = 175;
     const int buttonHeight = 117;

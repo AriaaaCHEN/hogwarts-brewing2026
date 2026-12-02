@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <QPixmap>
 #include <QIcon>
+#include <QIcon>
 
 // ==================== 1. 构造函数 ====================
 
@@ -179,9 +180,12 @@ BrewingPage::BrewingPage(QWidget *parent)
             updateSlotHighlight();
         });
 
-        minusBtn[i] = new QPushButton("-", this);
+        // 【人工5】减号按钮改用 controls 目录图片
+        minusBtn[i] = new QPushButton(this);
         minusBtn[i]->setGeometry(slotX + 2, doseControlY, 30, 32);
-        minusBtn[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
+        minusBtn[i]->setIcon(QIcon(":/assets/images/controls/button_minus.png"));
+        minusBtn[i]->setIconSize(QSize(26, 26));
+        minusBtn[i]->setCursor(Qt::PointingHandCursor);
         connect(minusBtn[i], &QPushButton::clicked, this, [this, i]() {
             selectedSlotIndex = i;
             onDoseMinusClicked();
@@ -196,9 +200,12 @@ BrewingPage::BrewingPage(QWidget *parent)
             "QLabel { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 6px; }"
             );
 
-        plusBtn[i] = new QPushButton("+", this);
+        // 【人工5】加号按钮改用 controls 目录图片
+        plusBtn[i] = new QPushButton(this);
         plusBtn[i]->setGeometry(slotX + 68, doseControlY, 30, 32);
-        plusBtn[i]->setFont(QFont("Microsoft YaHei", 20, QFont::Bold));
+        plusBtn[i]->setIcon(QIcon(":/assets/images/controls/button_plus.png"));
+        plusBtn[i]->setIconSize(QSize(26, 26));
+        plusBtn[i]->setCursor(Qt::PointingHandCursor);
         connect(plusBtn[i], &QPushButton::clicked, this, [this, i]() {
             selectedSlotIndex = i;
             onDosePlusClicked();
@@ -210,17 +217,17 @@ BrewingPage::BrewingPage(QWidget *parent)
         updateSlotDisplay(i);
     }
 
-    // 4. 加减号按钮（加上明显的白底、边框和加粗字体）
+    // 4. 加减号按钮（图片按钮，去掉白底边框，只留图片和悬停高亮）
     for (int i = 0; i < SLOT_COUNT; ++i) {
         minusBtn[i]->setStyleSheet(
-            "QPushButton { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 15px; font-weight: bold; }"
-            "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
-            "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
+            "QPushButton { background-color: transparent; border: none; }"
+            "QPushButton:hover { background-color: rgba(139, 69, 19, 60); border-radius: 15px; }"
+            "QPushButton:pressed { background-color: rgba(139, 69, 19, 110); border-radius: 15px; }"
             );
         plusBtn[i]->setStyleSheet(
-            "QPushButton { background-color: rgba(255, 255, 255, 180); color: #4A2E15; border: 1px solid #8B4513; border-radius: 15px; font-weight: bold; }"
-            "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
-            "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
+            "QPushButton { background-color: transparent; border: none; }"
+            "QPushButton:hover { background-color: rgba(139, 69, 19, 60); border-radius: 15px; }"
+            "QPushButton:pressed { background-color: rgba(139, 69, 19, 110); border-radius: 15px; }"
             );
     }
 
@@ -246,14 +253,16 @@ BrewingPage::BrewingPage(QWidget *parent)
         );
     connect(startBrewBtn, &QPushButton::clicked, this, &BrewingPage::startBrewing);
 
-    // ==================== 3. 重置按钮（加白色底） ====================
-    resetBtn = new QPushButton(QStringLiteral("重置"), this);
+    // ==================== 3. 重置按钮（改用 controls 目录图片） ====================
+    resetBtn = new QPushButton(this);
     resetBtn->setGeometry(880, 515, 70, 70);
-    resetBtn->setFont(QFont("Microsoft YaHei", 12, QFont::Bold));
+    resetBtn->setIcon(QIcon(":/assets/images/controls/button_reset.png"));
+    resetBtn->setIconSize(QSize(66, 66));
+    resetBtn->setCursor(Qt::PointingHandCursor);
     resetBtn->setStyleSheet(
-        "QPushButton { background-color: rgba(255, 255, 255, 220); color: #8B4513; border: 2px solid #8B4513; border-radius: 35px; }"
-        "QPushButton:hover { background-color: rgba(255, 255, 255, 255); }"
-        "QPushButton:pressed { background-color: rgba(200, 200, 200, 255); }"
+        "QPushButton { background-color: transparent; border: none; }"
+        "QPushButton:hover { background-color: rgba(139, 69, 19, 50); border-radius: 35px; }"
+        "QPushButton:pressed { background-color: rgba(139, 69, 19, 100); border-radius: 35px; }"
         );
     connect(resetBtn, &QPushButton::clicked, this, &BrewingPage::onResetClicked);
 
@@ -503,20 +512,18 @@ void BrewingPage::onStirClicked()
     int totalStirCount = 0;
     for (int i = 0; i < SLOT_COUNT; ++i) totalStirCount += stirCounts[i];
 
-    if (stirHintLabel) {
-        const unsigned long long hintGeneration = ++stirHintGeneration;
-        stirHintLabel->setText(QString("已搅拌 %1 下（当前槽位 %2：%3/%4）")
-                                   .arg(totalStirCount).arg(targetSlot + 1).arg(stirCounts[targetSlot]).arg(requiredTimes));
-        stirHintLabel->show();
-
-        QTimer::singleShot(1500, this, [this, hintGeneration]() {
-            if (hintGeneration == stirHintGeneration && stirHintLabel) stirHintLabel->hide();
-        });
-    }
-
+    // 【人工1】搅拌提示并入顶部那行"任务进度"，不再单独出现在第二行
     if (topInfoLabel) {
-        topInfoLabel->setText(QString("槽位 %1：已搅拌 %2/%3 次").arg(targetSlot + 1).arg(stirCounts[targetSlot]).arg(requiredTimes));
+        topInfoLabel->setText(QString("搅拌中：槽位 %1 已搅拌 %2/%3 下（累计 %4 下）")
+                                  .arg(targetSlot + 1).arg(stirCounts[targetSlot]).arg(requiredTimes).arg(totalStirCount));
     }
+    // 1.5 秒后自动恢复成任务进度文字
+    if (statusResetTimer) statusResetTimer->start(1500);
+
+    // 【人工2】搅拌完立即把选中槽位挪到下一个空槽，之后点原材料可直接放入
+    selectedSlotIndex = firstEmptySlot();
+    if (selectedSlotIndex >= SLOT_COUNT) selectedSlotIndex = -1;
+    updateSlotHighlight();
 }
 
 // ==================== 8. 开始熬制 ====================
@@ -596,22 +603,22 @@ void BrewingPage::onBrewTimerTimeout()
     }
 
     if (success) {
-        /*
+        // 【人工3】恢复药水成品图展示，并置于最上层避免被其它控件遮挡
         QString potionImg = QString(":/assets/images/potions/potion_%1.png").arg(recipeId);
         QPixmap pix(potionImg);
-        if (!pix.isNull()) {
+        if (!pix.isNull() && resultImageLabel) {
             resultImageLabel->setPixmap(pix.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation));
             resultImageLabel->show();
+            resultImageLabel->raise();
         }
-        */
     } else {
-        /*
+        // 【人工3】失败时展示失败图
         QPixmap failPix(":/assets/images/potions/potion_failed.png");
-        if (!failPix.isNull()) {
+        if (!failPix.isNull() && resultImageLabel) {
             resultImageLabel->setPixmap(failPix.scaled(300, 300, Qt::KeepAspectRatio, Qt::SmoothTransformation));
             resultImageLabel->show();
+            resultImageLabel->raise();
         }
-        */
     }
 
     QTimer::singleShot(2000, this, [this]() {

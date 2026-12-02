@@ -202,8 +202,8 @@ void SortingPage::showQuestion(int idx)
     m_optionsWidget->show();
     m_optionsWidget->raise();
 
-    // 宽度加宽，字号变小，防止溢出
-    const int buttonWidth = 660;
+    // 【P2-4】按钮宽度与父控件保持一致，避免 660 > 600 导致的溢出
+    const int buttonWidth = m_optionsWidget->width();
     const int buttonHeight = 54;
     const int spacing = 16;
     
