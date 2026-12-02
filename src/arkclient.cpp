@@ -1,81 +1,297 @@
 #include "arkclient.h"
 
-#include <QSslSocket>
+#include <QThread>
 #include <QTimer>
-#include <QHostInfo>
-#include <QHostAddress>
-#include <QUrl>
-#include <QDebug>
+#include <QPointer>
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <windows.h>
+#include <winhttp.h>
+
+#include <string>
 
 namespace
 {
-// 把响应里的 chunked 编码还原成普通正文
-QByteArray dechunk(const QByteArray &data)
+
+/*
+ * 为什么不用 QSslSocket：
+ * 方舟的网关现在会直接 RST 掉 Qt/OpenSSL 发起的 TLS 握手（TCP 能连上，
+ * 但 ClientHello 一发出去 ~100ms 就被断开），而 Windows 自带的 TLS 栈
+ * （curl、WinHTTP 用的都是它）可以正常握手。所以这里改用 WinHTTP，
+ * 顺带也不再需要随程序分发 libssl / libcrypto。
+ */
+
+struct WinHttpHandle
 {
-    QByteArray result;
-    int pos = 0;
+    HINTERNET handle = nullptr;
 
-    while (pos < data.size()) {
-        const int lineEnd = data.indexOf("\r\n", pos);
-        if (lineEnd < 0) {
-            break;
+    explicit WinHttpHandle(HINTERNET h = nullptr) : handle(h) {}
+    ~WinHttpHandle()
+    {
+        if (handle) {
+            WinHttpCloseHandle(handle);
         }
-
-        const QByteArray sizeLine =
-            data.mid(pos, lineEnd - pos).split(';').first().trimmed();
-
-        bool ok = false;
-        const int chunkSize = sizeLine.toInt(&ok, 16);
-
-        if (!ok || chunkSize <= 0) {
-            break;
-        }
-
-        const int start = lineEnd + 2;
-        if (start + chunkSize > data.size()) {
-            break;
-        }
-
-        result.append(data.mid(start, chunkSize));
-        pos = start + chunkSize + 2; // 跳过结尾的 \r\n
     }
 
-    return result;
-}
+    WinHttpHandle(const WinHttpHandle &) = delete;
+    WinHttpHandle &operator=(const WinHttpHandle &) = delete;
+
+    bool valid() const { return handle != nullptr; }
+};
+
+struct WinHttpResult
+{
+    bool ok = false;
+    QByteArray body;
+    QString error;
+};
+
+QString winErrorText(const QString &stage)
+{
+    return QStringLiteral("%1（Windows 错误码 %2）")
+        .arg(stage)
+        .arg(static_cast<int>(GetLastError()));
 }
 
-ArkHttpClient::ArkHttpClient(QObject *parent)
-    : QObject(parent)
+WinHttpResult performRequest(const QUrl &url,
+                             const QByteArray &jsonBody,
+                             const QString &bearerToken,
+                             int timeoutMs)
 {
-}
+    WinHttpResult result;
 
-QByteArray ArkHttpClient::buildRequest(const QUrl &url,
-                                       const QByteArray &body,
-                                       const QString &bearerToken) const
-{
-    QString target = url.path(QUrl::FullyEncoded);
-    if (target.isEmpty()) {
-        target = "/";
+    const int port = url.port(443);
+    const std::wstring host = url.host().toStdWString();
+
+    QString path = url.path(QUrl::FullyEncoded);
+    if (path.isEmpty()) {
+        path = QStringLiteral("/");
     }
 
     const QString query = url.query(QUrl::FullyEncoded);
     if (!query.isEmpty()) {
-        target += "?" + query;
+        path += QLatin1Char('?') + query;
     }
 
-    QByteArray request;
-    request.append("POST " + target.toUtf8() + " HTTP/1.1\r\n");
-    request.append("Host: " + m_host.toUtf8() + "\r\n");
-    request.append("Content-Type: application/json\r\n");
-    request.append("Content-Length: " + QByteArray::number(body.size()) + "\r\n");
-    request.append("Authorization: Bearer " + bearerToken.toUtf8() + "\r\n");
-    request.append("Accept: application/json\r\n");
-    request.append("Accept-Encoding: identity\r\n");
-    request.append("Connection: close\r\n");
-    request.append("\r\n");
-    request.append(body);
+    const std::wstring target = path.toStdWString();
 
-    return request;
+    // NO_PROXY：直连，避免系统代理把请求带偏。
+    WinHttpHandle session(WinHttpOpen(L"hogwarts-brewing/1.0",
+                                      WINHTTP_ACCESS_TYPE_NO_PROXY,
+                                      WINHTTP_NO_PROXY_NAME,
+                                      WINHTTP_NO_PROXY_BYPASS,
+                                      0));
+
+    if (!session.valid()) {
+        result.error = winErrorText(QStringLiteral("无法初始化网络会话"));
+        return result;
+    }
+
+    DWORD timeout = static_cast<DWORD>(timeoutMs > 0 ? timeoutMs : 30000);
+    WinHttpSetOption(session.handle, WINHTTP_OPTION_CONNECT_TIMEOUT, &timeout, sizeof(timeout));
+    WinHttpSetOption(session.handle, WINHTTP_OPTION_SEND_TIMEOUT, &timeout, sizeof(timeout));
+    WinHttpSetOption(session.handle, WINHTTP_OPTION_RECEIVE_TIMEOUT, &timeout, sizeof(timeout));
+
+    WinHttpHandle connection(WinHttpConnect(session.handle,
+                                            host.c_str(),
+                                            static_cast<INTERNET_PORT>(port),
+                                            0));
+
+    if (!connection.valid()) {
+        result.error = winErrorText(QStringLiteral("无法连接到服务器"));
+        return result;
+    }
+
+    WinHttpHandle request(WinHttpOpenRequest(connection.handle,
+                                             L"POST",
+                                             target.c_str(),
+                                             nullptr,
+                                             WINHTTP_NO_REFERER,
+                                             WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                             WINHTTP_FLAG_SECURE));
+
+    if (!request.valid()) {
+        result.error = winErrorText(QStringLiteral("无法创建 HTTPS 请求"));
+        return result;
+    }
+
+    DWORD redirectPolicy = WINHTTP_DISABLE_REDIRECTS;
+    WinHttpSetOption(request.handle,
+                     WINHTTP_OPTION_DISABLE_FEATURE,
+                     &redirectPolicy,
+                     sizeof(redirectPolicy));
+
+    const std::wstring headers =
+        L"Content-Type: application/json\r\n"
+        L"Accept: application/json\r\n"
+        L"Authorization: Bearer " + bearerToken.toStdWString() + L"\r\n";
+
+    if (!WinHttpSendRequest(request.handle,
+                            headers.c_str(),
+                            static_cast<DWORD>(-1),
+                            const_cast<char *>(jsonBody.constData()),
+                            static_cast<DWORD>(jsonBody.size()),
+                            static_cast<DWORD>(jsonBody.size()),
+                            0)) {
+        result.error = winErrorText(QStringLiteral("发送请求失败"));
+        return result;
+    }
+
+    if (!WinHttpReceiveResponse(request.handle, nullptr)) {
+        result.error = winErrorText(QStringLiteral("读取响应失败"));
+        return result;
+    }
+
+    DWORD statusCode = 0;
+    DWORD statusSize = sizeof(statusCode);
+
+    WinHttpQueryHeaders(request.handle,
+                        WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                        WINHTTP_HEADER_NAME_BY_INDEX,
+                        &statusCode,
+                        &statusSize,
+                        WINHTTP_NO_HEADER_INDEX);
+
+    QByteArray body;
+    char buffer[4096];
+    DWORD readSize = 0;
+
+    while (WinHttpReadData(request.handle, buffer, sizeof(buffer), &readSize) && readSize > 0) {
+        body.append(buffer, static_cast<int>(readSize));
+    }
+
+    if (statusCode < 200 || statusCode >= 300) {
+        const QString bodyText = QString::fromUtf8(body.left(1000)).trimmed();
+
+        result.error = QStringLiteral("HTTP 请求失败，状态码 %1").arg(statusCode);
+        if (!bodyText.isEmpty()) {
+            result.error += QStringLiteral("：") + bodyText;
+        }
+        return result;
+    }
+
+    result.ok = true;
+    result.body = body;
+    return result;
+}
+
+} // namespace
+
+// 每次请求一个独立对象，回调只在主线程执行。
+class ArkRequest : public QObject
+{
+public:
+    using Callback = ArkHttpClient::Callback;
+
+    ArkRequest(QObject *parent,
+               const QUrl &url,
+               const QByteArray &jsonBody,
+               const QString &bearerToken,
+               int timeoutMs,
+               Callback callback)
+        : QObject(parent),
+        m_url(url),
+        m_jsonBody(jsonBody),
+        m_bearerToken(bearerToken),
+        m_timeoutMs(timeoutMs),
+        m_callback(std::move(callback))
+    {
+    }
+
+    void start()
+    {
+        if (!m_url.isValid()
+            || m_url.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0
+            || m_url.host().isEmpty()) {
+            finish(false, QByteArray(), QStringLiteral("请求地址无效，必须使用有效的 HTTPS URL"));
+            return;
+        }
+
+        if (m_bearerToken.contains('\r') || m_bearerToken.contains('\n')) {
+            finish(false, QByteArray(), QStringLiteral("API Key 格式无效"));
+            return;
+        }
+
+        // 兜底超时：WinHTTP 自己的超时之外再加一道保险。
+        m_timer = new QTimer(this);
+        m_timer->setSingleShot(true);
+
+        connect(m_timer, &QTimer::timeout, this, [this]() {
+            finish(false, QByteArray(), QStringLiteral("请求超时"));
+        });
+
+        m_timer->start(m_timeoutMs > 0 ? m_timeoutMs + 2000 : 32000);
+
+        // 网络请求放到工作线程，界面不会卡住。
+        const QUrl url = m_url;
+        const QByteArray body = m_jsonBody;
+        const QString token = m_bearerToken;
+        const int timeoutMs = m_timeoutMs;
+
+        QPointer<ArkRequest> guard(this);
+
+        QThread *thread = QThread::create([guard, url, body, token, timeoutMs]() {
+            const WinHttpResult r = performRequest(url, body, token, timeoutMs);
+
+            if (!guard) {
+                return;
+            }
+
+            QMetaObject::invokeMethod(guard.data(),
+                                      [guard, r]() {
+                                          if (guard) {
+                                              guard->finish(r.ok, r.body, r.error);
+                                          }
+                                      },
+                                      Qt::QueuedConnection);
+        });
+
+        connect(thread, &QThread::finished, this, &QObject::deleteLater);
+        thread->start();
+    }
+
+    void finish(bool ok, const QByteArray &body, const QString &error)
+    {
+        if (m_done) {
+            return;
+        }
+
+        m_done = true;
+
+        if (m_timer) {
+            m_timer->stop();
+            m_timer->deleteLater();
+            m_timer = nullptr;
+        }
+
+        Callback callback = std::move(m_callback);
+        m_callback = nullptr;
+
+        if (callback) {
+            callback(ok, body, error);
+        }
+    }
+
+private:
+    QUrl m_url;
+    QByteArray m_jsonBody;
+    QString m_bearerToken;
+    int m_timeoutMs = 30000;
+
+    QTimer *m_timer = nullptr;
+    Callback m_callback;
+    bool m_done = false;
+};
+
+ArkHttpClient::ArkHttpClient(QObject *parent)
+    : QObject(parent)
+{
 }
 
 void ArkHttpClient::post(const QUrl &url,
@@ -84,140 +300,12 @@ void ArkHttpClient::post(const QUrl &url,
                          int timeoutMs,
                          Callback callback)
 {
-    m_done = false;
-    m_buffer.clear();
-    m_callback = std::move(callback);
-    m_host = url.host();
+    ArkRequest *request = new ArkRequest(this,
+                                         url,
+                                         jsonBody,
+                                         bearerToken,
+                                         timeoutMs,
+                                         std::move(callback));
 
-    if (m_host.isEmpty()) {
-        finish(false, "请求地址里没有主机名");
-        return;
-    }
-
-    const int port = url.port(443);
-    m_requestData = buildRequest(url, jsonBody, bearerToken);
-
-    // 只取 IPv4，避免在“有 IPv6 地址但没有 IPv6 出口”的网络里干等 20 秒
-    QString connectHost = m_host;
-    const QHostInfo hostInfo = QHostInfo::fromName(m_host);
-    for (const QHostAddress &address : hostInfo.addresses()) {
-        if (address.protocol() == QAbstractSocket::IPv4Protocol) {
-            connectHost = address.toString();
-            break;
-        }
-    }
-
-    m_socket = new QSslSocket(this);
-
-    connect(m_socket, &QAbstractSocket::errorOccurred, this,
-            [this](QAbstractSocket::SocketError error) {
-                if (m_done) {
-                    return;
-                }
-                // 对端正常关闭（Connection: close 的收尾）交给 disconnected 处理
-                if (error == QAbstractSocket::RemoteHostClosedError) {
-                    return;
-                }
-                finish(false, m_socket->errorString());
-            });
-
-    connect(m_socket, &QSslSocket::encrypted, this, [this]() {
-        m_socket->write(m_requestData);
-        m_socket->flush();
-    });
-
-    connect(m_socket, &QIODevice::readyRead, this, [this]() {
-        m_buffer.append(m_socket->readAll());
-    });
-
-    connect(m_socket, &QAbstractSocket::disconnected, this, [this]() {
-        finish(true, QString());
-    });
-
-    m_timer = new QTimer(this);
-    m_timer->setSingleShot(true);
-    connect(m_timer, &QTimer::timeout, this, [this]() {
-        finish(false, "请求超时");
-    });
-    m_timer->start(timeoutMs > 0 ? timeoutMs : 30000);
-
-    // 连 IP，但用域名做 SNI 和证书名校验
-    m_socket->connectToHostEncrypted(connectHost, port, m_host);
-}
-
-QByteArray ArkHttpClient::parseResponse(bool *ok, QString *error) const
-{
-    const int headerEnd = m_buffer.indexOf("\r\n\r\n");
-    if (headerEnd < 0) {
-        *ok = false;
-        *error = QStringLiteral("响应格式不完整");
-        return QByteArray();
-    }
-
-    const QByteArray headerPart = m_buffer.left(headerEnd);
-    const QByteArray bodyPart = m_buffer.mid(headerEnd + 4);
-
-    const QList<QByteArray> headerLines = headerPart.split('\n');
-    if (headerLines.isEmpty()) {
-        *ok = false;
-        *error = QStringLiteral("响应中没有状态行");
-        return QByteArray();
-    }
-
-    const QString statusLine = QString::fromLatin1(headerLines.first()).trimmed();
-    const QStringList parts = statusLine.split(' ', Qt::SkipEmptyParts);
-    const int statusCode = (parts.size() >= 2) ? parts.at(1).toInt() : 0;
-
-    bool chunked = false;
-    for (int i = 1; i < headerLines.size(); ++i) {
-        const QByteArray line = headerLines.at(i).trimmed();
-        if (line.toLower().startsWith("transfer-encoding:")
-            && line.toLower().contains("chunked")) {
-            chunked = true;
-        }
-    }
-
-    QByteArray body = chunked ? dechunk(bodyPart) : bodyPart;
-
-    if (statusCode != 200) {
-        qDebug() << "HTTP 状态码异常：" << statusCode << QString::fromUtf8(body);
-    }
-
-    *ok = true;
-    *error = QString();
-    return body;
-}
-
-void ArkHttpClient::finish(bool ok, const QString &error)
-{
-    if (m_done) {
-        return;
-    }
-    m_done = true;
-
-    if (m_timer) {
-        m_timer->stop();
-    }
-
-    if (m_socket) {
-        m_socket->disconnect(this);
-        m_socket->abort();
-        m_socket->deleteLater();
-        m_socket = nullptr;
-    }
-
-    bool resultOk = ok;
-    QString resultError = error;
-    QByteArray body;
-
-    if (resultOk) {
-        body = parseResponse(&resultOk, &resultError);
-    }
-
-    Callback callback = m_callback;
-    m_callback = nullptr;
-
-    if (callback) {
-        callback(resultOk, body, resultError);
-    }
+    request->start();
 }

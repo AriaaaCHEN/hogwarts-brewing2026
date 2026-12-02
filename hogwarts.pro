@@ -10,6 +10,8 @@ INCLUDEPATH += $$PWD/src
 
 msvc:QMAKE_CXXFLAGS += -utf-8
 
+win32: LIBS += -lwinhttp
+
 SOURCES += \
     main.cpp \
     src/arkclient.cpp \

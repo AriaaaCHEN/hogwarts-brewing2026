@@ -7,28 +7,24 @@
 #include <QString>
 #include <functional>
 
-class QSslSocket;
-class QTimer;
-
 /*
- * 极简 HTTPS POST 客户端（只用于调用方舟对话接口）
+ * 方舟接口专用 HTTPS POST 客户端。
  *
- * 为什么不用 QNetworkAccessManager：
- * 本机可能拿到 IPv6 地址，但网络没有 IPv6 出口。QNetworkAccessManager 会先尝试
- * IPv6 连接，干等约 21 秒超时才回退到 IPv4，导致每次对话都慢到超时、最后只剩兜底回复。
- * QSslSocket 的 connectToHostEncrypted(host, port, sslPeerName) 支持“连 IPv4 地址，
- * 但用域名做 SNI 和证书校验”，既绕开等待，又不降低安全性。
+ * 每次 post() 都创建独立的请求对象，分别管理自己的网络会话、timer、
+ * 响应缓冲区和回调，允许不同角色同时请求而不会互相覆盖状态。
  *
- * 请求体、响应体都是小段 JSON，所以只实现最小化的 HTTP/1.1：
- * 固定 POST 报文头、Connection: close、支持 Content-Length 与 chunked 两种响应。
+ * Windows 下使用系统自带的 WinHTTP 完成 HTTPS（与 curl 相同的 TLS 栈），
+ * 请求跑在工作线程里，界面不会卡顿。
  */
 class ArkHttpClient : public QObject
 {
     Q_OBJECT
 
 public:
-    // ok=true：body 为响应正文；ok=false：error 为失败原因
-    using Callback = std::function<void(bool ok, const QByteArray &body, const QString &error)>;
+    // ok=true：body 为响应正文；ok=false：error 为失败原因。
+    using Callback = std::function<void(bool ok,
+                                        const QByteArray &body,
+                                        const QString &error)>;
 
     explicit ArkHttpClient(QObject *parent = nullptr);
 
@@ -37,23 +33,6 @@ public:
               const QString &bearerToken,
               int timeoutMs,
               Callback callback);
-
-private:
-    QByteArray buildRequest(const QUrl &url,
-                            const QByteArray &body,
-                            const QString &bearerToken) const;
-
-    QByteArray parseResponse(bool *ok, QString *error) const;
-
-    void finish(bool ok, const QString &error);
-
-    QSslSocket *m_socket = nullptr;
-    QTimer *m_timer = nullptr;
-    QByteArray m_buffer;
-    QByteArray m_requestData;
-    QString m_host;
-    Callback m_callback;
-    bool m_done = false;
 };
 
 #endif // ARKCLIENT_H
