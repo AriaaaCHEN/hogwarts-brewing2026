@@ -63,7 +63,7 @@ TitlePage::TitlePage(QWidget *parent) : QWidget(parent) {
     exitBtn->setStyleSheet(btnStyle);
 
     // 4. 版本号
-    QLabel *versionLabel = new QLabel("v2.5.0 - Sprint 2-5", this);
+    QLabel *versionLabel = new QLabel("v2.6.0", this);
     versionLabel->setGeometry(1050, 680, 200, 30);
     versionLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     versionLabel->setStyleSheet("color: rgba(255, 255, 255, 180); font-size: 14px; background: transparent;");

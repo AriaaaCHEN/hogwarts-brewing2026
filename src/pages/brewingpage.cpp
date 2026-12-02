@@ -476,8 +476,28 @@ void BrewingPage::onStirClicked()
 {
     if (isBrewing) return;
 
+    // 槽位里一个原料都没有时，先提示放料，不要静默无反应
+    bool anyMaterial = false;
+    for (int i = 0; i < SLOT_COUNT; ++i) {
+        if (!slotMaterials[i].isEmpty()) { anyMaterial = true; break; }
+    }
+    if (!anyMaterial) {
+        if (topInfoLabel) topInfoLabel->setText("请先放入原料再搅拌");
+        if (statusResetTimer) statusResetTimer->start(1800);
+        return;
+    }
+
     const Recipe candidate = findPartialRecipe();
     if (candidate.id.isEmpty()) {
+        if (topInfoLabel) topInfoLabel->setText("还没凑齐配方原料，先按配方放材料");
+        if (statusResetTimer) statusResetTimer->start(1800);
+        return;
+    }
+
+    // 教程里的平静药剂这类配方本身不需要搅拌，点了要给出说明
+    if (candidate.stirSteps.isEmpty()) {
+        if (topInfoLabel) topInfoLabel->setText("这个配方不需要搅拌，直接点「熬制」就好");
+        if (statusResetTimer) statusResetTimer->start(2000);
         return;
     }
 
@@ -506,6 +526,8 @@ void BrewingPage::onStirClicked()
     }
 
     if (targetSlot < 0) {
+        if (topInfoLabel) topInfoLabel->setText("这个配方的搅拌次数已经够了");
+        if (statusResetTimer) statusResetTimer->start(1500);
         return;
     }
 
@@ -533,6 +555,19 @@ void BrewingPage::startBrewing()
 {
     if (statusResetTimer) statusResetTimer->stop();
     if (isBrewing) return;
+
+    // 空槽不允许直接开熬，否则要等倒计时结束才知道白熬一锅
+    {
+        bool anyMaterial = false;
+        for (int i = 0; i < SLOT_COUNT; ++i) {
+            if (!slotMaterials[i].isEmpty()) { anyMaterial = true; break; }
+        }
+        if (!anyMaterial) {
+            if (topInfoLabel) topInfoLabel->setText("请先放入原料再开始熬制");
+            if (statusResetTimer) statusResetTimer->start(2000);
+            return;
+        }
+    }
 
     ++stirHintGeneration;
     if (stirHintLabel) stirHintLabel->hide();
@@ -685,7 +720,11 @@ void BrewingPage::onBrewTimerTimeout()
 
             clearSlots();
             setOperationEnabled(false);
-            emit taskFinished(currentTaskId, 0);
+            // 最后一瓶的成品图也先停 2 秒，再切到剧情页，避免刚显示就被盖掉
+            const int finishedTaskId = currentTaskId;
+            QTimer::singleShot(2000, this, [this, finishedTaskId]() {
+                emit taskFinished(finishedTaskId, 0);
+            });
             return;
         }
 

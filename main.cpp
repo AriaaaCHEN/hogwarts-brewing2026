@@ -7,14 +7,23 @@
 #include <QMutex>
 #include <QTextStream>
 
+#include <cstdio>
+
 // 把 qDebug / qWarning 的输出同时写入 exe 同目录的 app.log，方便排查线上问题
 static QMutex g_logMutex;
+static QtMessageHandler g_previousHandler = nullptr;
 
 static void fileMessageHandler(QtMsgType type,
-                               const QMessageLogContext &,
+                               const QMessageLogContext &context,
                                const QString &message)
 {
-    Q_UNUSED(type);
+    // 同时转发给默认处理器，Qt Creator 的 Application Output 才不会一片空白
+    if (g_previousHandler) {
+        g_previousHandler(type, context, message);
+    } else {
+        fprintf(stderr, "%s\n", qPrintable(message));
+        fflush(stderr);
+    }
 
     QMutexLocker locker(&g_logMutex);
 
@@ -35,7 +44,7 @@ int main(int argc, char *argv[])
     // 关闭某个独立窗口时，不自动退出整个程序
     a.setQuitOnLastWindowClosed(false);
 
-    qInstallMessageHandler(fileMessageHandler);
+    g_previousHandler = qInstallMessageHandler(fileMessageHandler);
 
     // 加载游戏数据
     GameData::instance().loadAll();

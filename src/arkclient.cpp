@@ -162,7 +162,13 @@ WinHttpResult performRequest(const QUrl &url,
     char buffer[4096];
     DWORD readSize = 0;
 
-    while (WinHttpReadData(request.handle, buffer, sizeof(buffer), &readSize) && readSize > 0) {
+    while (true) {
+        if (!WinHttpReadData(request.handle, buffer, sizeof(buffer), &readSize)) {
+            // 读取失败不能当成正常结束，否则会把截断的内容交给上层解析
+            result.error = winErrorText(QStringLiteral("读取响应内容失败"));
+            return result;
+        }
+        if (readSize == 0) break; // 正常读完
         body.append(buffer, static_cast<int>(readSize));
     }
 
@@ -252,6 +258,9 @@ public:
                                       Qt::QueuedConnection);
         });
 
+        // 线程自己也要释放：finished 时删掉 QThread 对象本身，
+        // 同时照旧删掉 ArkRequest，避免每次请求遗留一个线程对象
+        connect(thread, &QThread::finished, thread, &QObject::deleteLater);
         connect(thread, &QThread::finished, this, &QObject::deleteLater);
         thread->start();
     }

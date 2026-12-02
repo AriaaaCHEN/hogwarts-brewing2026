@@ -5,8 +5,71 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QCoreApplication>
+#include <QDir>
+#include <QStandardPaths>
+#include <QStringList>
 #include <QRandomGenerator>
 #include <QDebug>
+
+namespace {
+
+// 判断剧情节点是否真的存在于 story.json，防止坏档把游戏带进空节点
+bool storyNodeExists(const QString &nodeId)
+{
+    if (nodeId.isEmpty()) {
+        return false;
+    }
+
+    QFile file(":/assets/data/story.json");
+    if (!file.open(QIODevice::ReadOnly)) {
+        return true; // 资源读不到时不做拦截，别因此废掉存档
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    file.close();
+
+    const QJsonArray nodes = doc.object().value("nodes").toArray();
+    for (const QJsonValue &value : nodes) {
+        if (value.toObject().value("id").toString() == nodeId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// 存档统一放到用户可写目录，避免正式安装到 Program Files 后写不进去
+QString userSaveFilePath()
+{
+    QString dataDirectory =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+
+    if (dataDirectory.isEmpty()) {
+        dataDirectory = QCoreApplication::applicationDirPath() + "/user_data";
+    }
+
+    QDir().mkpath(dataDirectory);
+    return QDir(dataDirectory).filePath("save.json");
+}
+
+// 老版本把存档写在 exe 旁边，读取时做一次兼容，别让旧档直接消失
+QString legacySaveFilePath()
+{
+    return QCoreApplication::applicationDirPath() + "/save.json";
+}
+
+QString effectiveSaveFilePath()
+{
+    const QString newPath = userSaveFilePath();
+    if (QFile::exists(newPath)) {
+        return newPath;
+    }
+    if (QFile::exists(legacySaveFilePath())) {
+        return legacySaveFilePath();
+    }
+    return newPath;
+}
+
+} // namespace
 
 GameData& GameData::instance() {
     static GameData inst;
@@ -278,11 +341,13 @@ QString GameData::getRandomOpener(const QString& charId) const {
 
 void GameData::resetSave() {    m_save = SaveData();
 
-    // 不仅清空内存，还要删掉磁盘上的 save.json
-    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
-    if (QFile::exists(savePath)) {
-        if (!QFile::remove(savePath)) {
-            qWarning() << "旧存档删除失败！";
+    // 不仅清空内存，还要删掉磁盘上的 save.json（新旧两个位置都清）
+    const QStringList paths = { userSaveFilePath(), legacySaveFilePath() };
+    for (const QString &savePath : paths) {
+        if (QFile::exists(savePath)) {
+            if (!QFile::remove(savePath)) {
+                qWarning() << "旧存档删除失败！" << savePath;
+            }
         }
     }
 
@@ -290,7 +355,7 @@ void GameData::resetSave() {    m_save = SaveData();
 }
 
 bool GameData::loadFromDisk() {
-    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
+    QString savePath = effectiveSaveFilePath();
     QFile file(savePath);
     if (!file.open(QIODevice::ReadOnly)) {
         resetSave(); // 无存档，重置内存
@@ -317,8 +382,14 @@ bool GameData::loadFromDisk() {
     }
 
     m_save.house = house;
-    m_save.currentTask = qMax(0, obj.value("currentTask").toInt(0));
-    m_save.currentNode = obj.value("currentNode").toString();
+    m_save.currentTask = qBound(0, obj.value("currentTask").toInt(0), 3);
+
+    QString savedNode = obj.value("currentNode").toString();
+    if (!savedNode.isEmpty() && !storyNodeExists(savedNode)) {
+        qWarning() << "存档里的剧情节点不存在，已清除：" << savedNode;
+        savedNode.clear();
+    }
+    m_save.currentNode = savedNode;
 
     m_save.unlockedChars.clear();
     for (const QJsonValue &c : obj.value("unlockedChars").toArray()) {
@@ -333,6 +404,10 @@ bool GameData::loadFromDisk() {
         if (!it.value().isDouble()) {
             continue;
         }
+        if (recipeById(it.key()).id.isEmpty()) {
+            qWarning() << "存档里的配方不存在，已忽略：" << it.key();
+            continue;
+        }
         int count = it.value().toInt(-1);
         if (count >= 0) {
             m_save.bottleProgress[it.key()] = count;
@@ -344,8 +419,7 @@ bool GameData::loadFromDisk() {
     return true;
 }
 
-bool GameData::saveToDisk() {
-    QJsonObject saveObj;
+bool GameData::saveToDisk() {    QJsonObject saveObj;
     saveObj["house"] = m_save.house;
     saveObj["currentTask"] = m_save.currentTask;
     saveObj["currentNode"] = m_save.currentNode;
@@ -362,7 +436,7 @@ bool GameData::saveToDisk() {
     }
     saveObj["bottleProgress"] = progressObj;
 
-    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
+    QString savePath = userSaveFilePath();
     QSaveFile file(savePath);
     if (!file.open(QIODevice::WriteOnly)) {
         qWarning() << "存档文件打开失败：" << file.errorString();
@@ -386,7 +460,7 @@ bool GameData::saveToDisk() {
 }
 
 bool GameData::hasSave() {
-    QString savePath = QCoreApplication::applicationDirPath() + "/save.json";
+    QString savePath = effectiveSaveFilePath();
     QFile file(savePath);
     if (!file.exists()) return false;
 
@@ -399,8 +473,22 @@ bool GameData::hasSave() {
         return false;
     }
 
-    // 严格校验
+    // 和 loadFromDisk 用同一套有效性规则，坏档就别显示「继续游戏」
     QJsonObject obj = doc.object();
     QString house = obj.value("house").toString();
-    return (house == "gryffindor" || house == "slytherin" || house == "ravenclaw" || house == "hufflepuff");
+    if (house != "gryffindor" && house != "slytherin" && house != "ravenclaw" && house != "hufflepuff") {
+        return false;
+    }
+
+    const int task = obj.value("currentTask").toInt(0);
+    if (task < 0 || task > 3) {
+        return false;
+    }
+
+    const QString node = obj.value("currentNode").toString();
+    if (!node.isEmpty() && !storyNodeExists(node)) {
+        return false;
+    }
+
+    return true;
 }

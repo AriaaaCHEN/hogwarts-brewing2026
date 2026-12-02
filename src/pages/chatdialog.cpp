@@ -269,7 +269,10 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     messageLabel->setWordWrap(true);
     messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
 
-    const int bubbleWidth = 360;
+    // 气泡宽度跟着滚动区域实际可见宽度走，别写死 432，避免右侧被裁掉
+    int contentWidth = m_scrollArea->viewport()->width();
+    if (contentWidth < 220) contentWidth = 432; // 窗口还没显示时用设计宽度兜底
+    const int bubbleWidth = qMin(360, contentWidth - 16);
     messageLabel->setFixedWidth(bubbleWidth);
     messageLabel->setMargin(8);
     messageLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -287,7 +290,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     }
 
     int messageX = 8;
-    if (sender == "我") { messageX = 432 - bubbleWidth - 8; }
+    if (sender == "我") { messageX = contentWidth - bubbleWidth - 8; }
 
     messageLabel->setGeometry(messageX, m_currentY, bubbleWidth, bubbleHeight);
     messageLabel->show();

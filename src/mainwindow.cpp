@@ -71,6 +71,28 @@ QString apiConfigFilePath()
     return QDir(QCoreApplication::applicationDirPath()).filePath("config.ini");
 }
 
+// 关键进度写盘：失败时记日志，并且只弹一次提示，避免反复打断游戏
+void saveGameQuietly(const char *where)
+{
+    if (GameData::instance().saveToDisk()) {
+        return;
+    }
+
+    qWarning() << "存档保存失败，位置：" << where;
+
+    static bool warned = false;
+    if (warned) {
+        return;
+    }
+    warned = true;
+
+    QMessageBox::warning(
+        nullptr,
+        "存档失败",
+        "进度没能写入磁盘，可能是程序所在目录没有写入权限。\n"
+        "目前还能继续玩，但重启后这部分进度可能丢失。");
+}
+
 QString chatHistoryFilePath()
 {
     QString dataDirectory =
@@ -209,7 +231,7 @@ MainWindow::MainWindow(QWidget *parent)
             [this](const QString &house) {
 
                 GameData::instance().save().house = house;
-                GameData::instance().saveToDisk();
+                saveGameQuietly("undo:sorting finished");
 
                 // 分院完成后播放对应的最终确定台词
                 QString nodeId = "sorting_done_g";
@@ -236,13 +258,14 @@ MainWindow::MainWindow(QWidget *parent)
 
                 if (taskId == 0) {
 
-                    showStory("hagrid_tut_done");
+                    // 先把任务号推进再切剧情，否则存档里会出现「新剧情 + 旧任务号」
                     GameData::instance().save().currentTask = 1;
+                    showStory("hagrid_tut_done");
 
                 } else if (taskId == 1) {
 
-                    showStory("hermione_meet_1");
                     GameData::instance().save().currentTask = 2;
+                    showStory("hermione_meet_1");
 
                 } else if (taskId == 2) {
 
@@ -260,13 +283,12 @@ MainWindow::MainWindow(QWidget *parent)
                         nodeId = "house_first_h";
                     }
 
-                    showStory(nodeId);
-
                     GameData::instance().save().currentTask = 3;
+                    showStory(nodeId);
                 }
 
                 // 保存任务进度
-                GameData::instance().saveToDisk();
+                saveGameQuietly("undo:task finished");
             });
 
     // ==========================================
@@ -365,8 +387,10 @@ MainWindow::MainWindow(QWidget *parent)
         }
         else if (currentNode == "ending_credit") {
 
-            // 全部剧情结束：保存进度后直接退出游戏，不再回到开始页
-            GameData::instance().saveToDisk();
+            // 全部剧情结束：标记已通关、清掉剧情节点，然后直接退出游戏，不再回到开始页
+            GameData::instance().save().currentTask = 3;
+            GameData::instance().save().currentNode.clear();
+            saveGameQuietly("undo:ending credit");
             qApp->quit();
         }
         else {
@@ -895,7 +919,13 @@ void MainWindow::sendChatApiRequest(const QString &charId,
                    << "；请检查 [api] 下的 url、key、model。";
 
         m_isRequesting[charId] = false;
-        useLocalFallbackReply(charId);
+
+        // 配置缺失和网络失败保持一致：关掉兜底就明确提示，不偷偷用本地回复
+        if (fallbackOnError) {
+            useLocalFallbackReply(charId);
+        } else if (m_chatDialog->getCurrentCharId() == charId) {
+            m_chatDialog->setLoading(false);
+        }
         return;
     }
 
@@ -1160,7 +1190,7 @@ void MainWindow::showTitle()
     // 避免程序启动时 showTitle() 覆盖已有存档。
     if (!GameData::instance().save().currentNode.isEmpty()) {
         GameData::instance().save().currentNode.clear();
-        GameData::instance().saveToDisk();
+        saveGameQuietly("undo:back to title");
     }
 
     hideAllPages();
@@ -1191,7 +1221,7 @@ void MainWindow::showStory(const QString &nodeId)
 
     // 记录当前剧情节点，确保中途退出后可以从该节点继续。
     GameData::instance().save().currentNode = nodeId;
-    GameData::instance().saveToDisk();
+    saveGameQuietly("undo:show story");
 
     hideAllPages();
 
@@ -1211,7 +1241,7 @@ void MainWindow::showBrewing(int taskId)
     // 进入操作台后不再处于剧情节点，清除并同步存档。
     if (!GameData::instance().save().currentNode.isEmpty()) {
         GameData::instance().save().currentNode.clear();
-        GameData::instance().saveToDisk();
+        saveGameQuietly("undo:show brewing");
     }
 
     hideAllPages();
@@ -1250,6 +1280,15 @@ void MainWindow::continueGame()
         }
 
         int task = GameData::instance().save().currentTask;
+
+        // 已通关：不再重播 ending_1，给个提示回到标题页
+        if (task >= 3) {
+            QMessageBox::information(this,
+                                     "已通关",
+                                     "你已经完成了全部课程。\n想再玩一遍的话，点标题页的「新游戏」。");
+            showTitle();
+            return;
+        }
 
         if (task == 0) {
             showBrewing(0);
