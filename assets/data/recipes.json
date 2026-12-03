@@ -8,10 +8,6 @@
       "ingredients": [
         {"id": "firefly_powder", "slotIndex": 0, "minDose": 3, "maxDose": 3}
       ],
-      "minDose": 1,
-      "maxDose": 10,
-      "orderRequired": false,
-      "stir": 0,
       "stirSteps": []
     },
     {
@@ -23,10 +19,6 @@
         {"id": "snake_fang", "slotIndex": 0, "minDose": 3, "maxDose": 3},
         {"id": "porcupine_quill", "slotIndex": 1, "minDose": 2, "maxDose": 2}
       ],
-      "minDose": 1,
-      "maxDose": 10,
-      "orderRequired": false,
-      "stir": 1,
       "stirSteps": [
         {"afterSlot": 0, "times": 1}
       ]
@@ -40,10 +32,6 @@
         {"id": "nettle", "slotIndex": 0, "minDose": 2, "maxDose": 4},
         {"id": "worm", "slotIndex": 1, "minDose": 1, "maxDose": 1}
       ],
-      "minDose": 1,
-      "maxDose": 10,
-      "orderRequired": false,
-      "stir": 2,
       "stirSteps": [
         {"afterSlot": 1, "times": 2}
       ]
@@ -57,10 +45,6 @@
         {"id": "daffodil_root", "slotIndex": 0, "minDose": 2, "maxDose": 2},
         {"id": "wormwood", "slotIndex": 1, "minDose": 1, "maxDose": 2}
       ],
-      "minDose": 1,
-      "maxDose": 10,
-      "orderRequired": true,
-      "stir": 1,
       "stirSteps": [
         {"afterSlot": 0, "times": 1}
       ]
