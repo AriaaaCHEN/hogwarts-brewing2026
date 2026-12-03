@@ -70,6 +70,13 @@ private:
     // 新游戏时递增，用于忽略旧游戏尚未结束的网络回调。
     int m_chatHistoryGeneration = 0;
 
+    // 每个角色独立的会话版本号：restoreHistory=false 开始新对话时递增，
+    // 旧会话尚未返回的请求回调会因版本不匹配被丢弃。
+    QMap<QString, int> m_chatSessionGenerations;
+
+    // 请求失败时聊天窗口不在前台，先记下角色，下次打开该角色补一次提示。
+    QMap<QString, bool> m_chatPendingFailure;
+
     void loadChatHistories();
     bool saveChatHistories() const;
     void ensureChatHistoryInitialized(const QString &charId);

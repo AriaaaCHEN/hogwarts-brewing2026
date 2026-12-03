@@ -384,11 +384,28 @@ bool GameData::buildSaveFromJson(const QJsonObject &obj,
     out.house = house;
 
     const QJsonValue taskValue = obj.value("currentTask");
-    if (!taskValue.isUndefined() && !taskValue.isDouble()) {
-        if (verbose) qWarning() << "存档里的 currentTask 不是数字，已拒绝";
-        return false;
+    out.currentTask = 0;
+
+    if (!taskValue.isUndefined()) {
+        if (!taskValue.isDouble()) {
+            if (verbose) qWarning() << "存档里的 currentTask 不是数字，已拒绝";
+            return false;
+        }
+
+        // 不能再用 qBound 把 99 夹成 3、把 -1 夹成 0：
+        // 越界值会被 continueGame() 误判成「已通关」或「新手任务」。
+        const double rawTask = taskValue.toDouble();
+        const int taskInt = taskValue.toInt(-1);
+        if (rawTask != static_cast<double>(taskInt)
+            || taskInt < 0 || taskInt > 3) {
+            if (verbose) {
+                qWarning() << "存档里的 currentTask 不在 0-3 范围内，已拒绝："
+                           << rawTask;
+            }
+            return false;
+        }
+        out.currentTask = taskInt;
     }
-    out.currentTask = qBound(0, taskValue.toInt(0), 3);
 
     const QJsonValue nodeValue = obj.value("currentNode");
     if (!nodeValue.isUndefined() && !nodeValue.isString()) {

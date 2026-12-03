@@ -327,13 +327,9 @@ void BrewingPage::setupTask(int taskId)
 
     if (isTaskComplete()) {
         if (topInfoLabel) topInfoLabel->setText(QString("%1：所有药水目标均已完成！").arg(task.name));
-        for (const auto &target : task.targets) {
-            GameData::instance().save().bottleProgress[target.first] = 0;
-        }
-        const bool saveSuccess = GameData::instance().saveToDisk();
-        if (!saveSuccess && topInfoLabel) {
-            topInfoLabel->setText(QString("%1\n存档保存失败！").arg(task.name + "：所有药水目标均已完成！"));
-        }
+        // 不要把 bottleProgress 清零：真正的任务推进在 MainWindow 收到
+        // taskFinished 之后。否则成品图展示的 2 秒内退出，会留下
+        // 「旧任务 + 0 瓶」的存档，继续游戏就得整项重做。
         clearSlots();
         setOperationEnabled(false);
         QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId); });
@@ -567,6 +563,24 @@ void BrewingPage::startBrewing()
         }
     }
 
+    // 已经做够数量的配方不再启动熬制，否则会显示「成功制作」但进度不增加。
+    {
+        const QString looseRecipeId = identifyRecipeIdLoose();
+        if (!looseRecipeId.isEmpty()) {
+            const TaskDef task = GameData::instance().taskById(currentTaskId);
+            for (const auto &target : task.targets) {
+                if (target.first == looseRecipeId
+                    && recipeProgress.value(target.first, 0) >= target.second) {
+                    if (topInfoLabel) {
+                        topInfoLabel->setText("该药水数量已完成，请制作其他药水");
+                    }
+                    if (statusResetTimer) statusResetTimer->start(2000);
+                    return;
+                }
+            }
+        }
+    }
+
     // 根据玩家当前放入的原料组合识别实际正在制作的配方。
     const Recipe currentRecipe = findPartialRecipe();
 
@@ -695,15 +709,8 @@ void BrewingPage::onBrewTimerTimeout()
                 topInfoLabel->setText(message);
             }
 
-            for (const auto &target : task.targets) {
-                GameData::instance().save().bottleProgress[target.first] = 0;
-            }
-            if (!GameData::instance().saveToDisk()) saveFailed = true;
-
-            if (saveFailed && topInfoLabel) {
-                topInfoLabel->setText(QString("%1：所有药水目标均已完成！\n存档保存失败！").arg(task.name));
-            }
-
+            // 瓶数保留到 MainWindow 推进 currentTask 后再清，
+            // 这样 2 秒展示期间退出也不会出现「任务未推进但进度已清零」。
             clearSlots();
             setOperationEnabled(false);
             // 最后一瓶的成品图也先停 2 秒，再切到剧情页；离开操作台会取消
@@ -826,6 +833,9 @@ Recipe BrewingPage::findPartialRecipe() const
     const TaskDef task = GameData::instance().taskById(currentTaskId);
 
     for (const auto &target : task.targets) {
+        // 已经达到目标数量的配方不再作为候选，避免重复制作时仍被判定成功。
+        if (recipeProgress.value(target.first, 0) >= target.second) continue;
+
         const Recipe recipe = GameData::instance().recipeById(target.first);
         if (recipe.id.isEmpty()) continue;
 
@@ -900,6 +910,9 @@ bool BrewingPage::checkRecipe(QString &recipeId) const
     }
 
     for (const auto &target : task.targets) {
+        // 已经完成目标数量的配方直接跳过，防止「成功制作」但进度不动。
+        if (recipeProgress.value(target.first, 0) >= target.second) continue;
+
         const Recipe recipe = GameData::instance().recipeById(target.first);
         if (recipe.id.isEmpty() || activeSlots != recipe.ingredients.size()) continue;
 

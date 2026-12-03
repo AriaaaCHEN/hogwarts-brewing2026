@@ -187,6 +187,8 @@ MainWindow::MainWindow(QWidget *parent)
         // 新游戏同时清空聊天上下文，并使旧请求回调失效。
         ++m_chatHistoryGeneration;
         m_isRequesting.clear();
+        m_chatSessionGenerations.clear();
+        m_chatPendingFailure.clear();
         m_chatHistories.clear();
         saveChatHistories();
 
@@ -256,21 +258,30 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_brewingPage, &BrewingPage::taskFinished, this,
             [this](int taskId) {
 
+                if (taskId < 0 || taskId > 2) return;
+
+                // 先把任务号推进并清掉旧任务瓶数，再切剧情。
+                // 清瓶数必须放在这里：BrewingPage 在成品图展示期间不能提前清，
+                // 否则玩家在 2 秒内退出，存档会变成「旧任务 + 0 瓶」。
+                GameData::instance().save().currentTask = taskId + 1;
+
+                const TaskDef finishedTask =
+                    GameData::instance().taskById(taskId);
+                for (const auto &target : finishedTask.targets) {
+                    GameData::instance().save().bottleProgress.remove(target.first);
+                }
+
                 if (taskId == 0) {
 
-                    // 先把任务号推进再切剧情，否则存档里会出现「新剧情 + 旧任务号」
-                    GameData::instance().save().currentTask = 1;
                     showStory("hagrid_tut_done");
 
                 } else if (taskId == 1) {
 
-                    GameData::instance().save().currentTask = 2;
                     showStory("hermione_meet_1");
 
-                } else if (taskId == 2) {
+                } else {
 
                     // 任务二做完直接进结尾，学院同学那句已经删掉
-                    GameData::instance().save().currentTask = 3;
                     showStory("ending_1");
                 }
 
@@ -416,6 +427,10 @@ MainWindow::MainWindow(QWidget *parent)
                     // restoreHistory=false 表示「开始新对话」：
                     // 界面重新显示开场白，模型上下文也必须同步清空，
                     // 否则模型还记着上一轮聊天，UI 和实际上下文会对不上。
+                    // 同时递增该角色自己的会话版本，让旧请求回来时被丢弃。
+                    ++m_chatSessionGenerations[charId];
+                    m_isRequesting[charId] = false;
+                    m_chatPendingFailure.remove(charId);
                     m_chatHistories.insert(charId, QJsonArray());
                     ensureChatHistoryInitialized(charId);
                     saveChatHistories();
@@ -423,6 +438,15 @@ MainWindow::MainWindow(QWidget *parent)
 
                 // 如果该角色的请求仍在进行，重新进入时继续显示加载状态。
                 m_chatDialog->setLoading(m_isRequesting.value(charId, false));
+
+                // 上次请求失败时聊天窗口不在前台：补一条可见提示，
+                // 否则玩家只会看到一条没有回复的用户消息。
+                if (m_chatPendingFailure.value(charId, false)) {
+                    m_chatDialog->appendNotice(
+                        QStringLiteral("请求失败，请检查网络或 API 配置。"));
+                    m_chatDialog->setLoading(false);
+                    m_chatPendingFailure[charId] = false;
+                }
 
                 QPoint globalPos =
                     m_brewingPage->mapToGlobal(m_brewingPage->rect().center());
@@ -476,6 +500,8 @@ MainWindow::MainWindow(QWidget *parent)
         // 新游戏清空聊天历史；旧请求即使稍后返回也不能写回新游戏。
         ++m_chatHistoryGeneration;
         m_isRequesting.clear();
+        m_chatSessionGenerations.clear();
+        m_chatPendingFailure.clear();
         m_chatHistories.clear();
         saveChatHistories();
 
@@ -954,6 +980,7 @@ void MainWindow::sendChatApiRequest(const QString &charId,
     timer.start();
 
     const int requestGeneration = m_chatHistoryGeneration;
+    const int requestSession = m_chatSessionGenerations.value(charId, 0);
 
     // ==================== 5. 发送请求并处理响应 ====================
 
@@ -967,12 +994,15 @@ void MainWindow::sendChatApiRequest(const QString &charId,
          fallbackOnError,
          historyLimit,
          requestGeneration,
+         requestSession,
          timer](bool transportOk,
                 const QByteArray &responseData,
                 const QString &transportError) {
 
-            // 新游戏已经开始时，忽略旧游戏中尚未结束的网络回调。
-            if (requestGeneration != m_chatHistoryGeneration) {
+            // 新游戏已经开始，或该角色已经开启了新会话时，
+            // 忽略旧请求的回调，避免把上一轮回复写进新对话。
+            if (requestGeneration != m_chatHistoryGeneration
+                || requestSession != m_chatSessionGenerations.value(charId, 0)) {
                 return;
             }
 
@@ -1082,7 +1112,11 @@ void MainWindow::showChatFailureNotice(const QString &charId,
 {
     qWarning() << "AI 请求失败：" << reason;
 
-    if (m_chatDialog->getCurrentCharId() != charId) {
+    // 聊天窗口不在前台（已关闭或切到别的角色）时，先把失败记到该角色名下，
+    // 下次打开这个角色再补提示；不能只追加到隐藏控件，setCharacter() 会清掉它。
+    if (!m_chatDialog->isVisible()
+        || m_chatDialog->getCurrentCharId() != charId) {
+        m_chatPendingFailure[charId] = true;
         return;
     }
 
@@ -1090,6 +1124,7 @@ void MainWindow::showChatFailureNotice(const QString &charId,
     m_chatDialog->appendNotice(
         QStringLiteral("请求失败，请检查网络或 API 配置。"));
     m_chatDialog->setLoading(false);
+    m_chatPendingFailure[charId] = false;
 }
 
 

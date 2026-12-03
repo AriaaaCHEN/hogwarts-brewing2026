@@ -198,7 +198,10 @@ void ChatDialog::setCharacter(const QString &charId)
     m_scrollArea->setGeometry(scrollX, scrollY, scrollW, scrollH);
     m_messageInput->setGeometry(inputX, inputY, inputW, inputH);
     m_sendButton->setGeometry(sendX, sendY, sendW, sendH);
-    m_loadingLabel->setGeometry(inputX, inputY - 30, 165, 24);
+    // 加载提示放在滚动区底部预留的空白带里：既不压住最后一条消息，
+    // 也不压到输入框上方的背景装饰。appendBubble() 会为长对话预留 28px。
+    const int loadingY = scrollY + scrollH - 28;
+    m_loadingLabel->setGeometry(inputX, loadingY, 165, 20);
     m_loadingLabel->raise();
     // =====================================================================
 
@@ -334,8 +337,9 @@ void ChatDialog::appendBubble(const QString &sender,
 
     m_currentY += bubbleHeight + 12;
 
-    // 动态使用滚动区域的高度作为最小高度
-    const int contentHeight = qMax(m_scrollArea->height(), m_currentY + 10);
+    // 动态使用滚动区域的高度作为最小高度；长对话额外留 28px 空白，
+    // 给底部「正在输入」提示让位，避免提示盖住最后一条气泡。
+    const int contentHeight = qMax(m_scrollArea->height(), m_currentY + 38);
     m_contentWidget->setMinimumHeight(contentHeight);
 
     QTimer::singleShot(0, this, [this]() {
