@@ -31,6 +31,9 @@ public:
     // 追加一条聊天消息
     void appendMessage(const QString &sender, const QString &text);
 
+    // 追加一条界面提示（如请求失败），不写入聊天历史
+    void appendNotice(const QString &text);
+
     // 按已有对话历史重绘消息列表（system 消息会被跳过）
     void setHistory(const QJsonArray &history);
 
@@ -48,6 +51,7 @@ private:
     QWidget *m_contentWidget;
     QLineEdit *m_messageInput;
     QPushButton *m_sendButton;
+    QLabel *m_loadingLabel;
 
     QString m_currentCharId;
     QString m_currentGreeting;
@@ -56,6 +60,10 @@ private:
     QString m_characterName = "对方";
 
     int m_currentY = 10;
+
+    void appendBubble(const QString &sender,
+                      const QString &text,
+                      const QString &styleSheet);
 };
 
 #endif

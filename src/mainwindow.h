@@ -82,6 +82,9 @@ private:
     // 请求失败/未配置时的本地兜底回复。
     void useLocalFallbackReply(const QString &charId);
 
+    // 关闭本地兜底时，在聊天窗口给玩家一条可见的失败提示。
+    void showChatFailureNotice(const QString &charId, const QString &reason);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 };

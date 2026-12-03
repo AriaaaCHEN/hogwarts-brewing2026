@@ -80,12 +80,12 @@ SaveData& GameData::save() { return m_save; }
 QList<Recipe> GameData::recipes() { return m_recipes; }
 QList<TaskDef> GameData::tasks() { return m_tasks; }
 
-Recipe GameData::recipeById(const QString& id) {
+Recipe GameData::recipeById(const QString& id) const {
     for (const auto &r : m_recipes) if (r.id == id) return r;
     return Recipe{};
 }
 
-TaskDef GameData::taskById(int taskId) {
+TaskDef GameData::taskById(int taskId) const {
     for (const auto &t : m_tasks) if (t.taskId == taskId) return t;
     return TaskDef{};
 }
@@ -192,7 +192,9 @@ void GameData::loadAll() {
             step.afterSlot = stirObj.value("afterSlot").toInt(-2);
             step.times = stirObj.value("times").toInt(0);
 
-            if (step.afterSlot < -1 || step.afterSlot > 3 || step.times < 1) {
+            // afterSlot 必须指向真实槽位：运行时的搅拌和判定都不接受 -1，
+            // 这里提前拒绝，避免出现「JSON 能加载、实际永远做不成」的配方。
+            if (step.afterSlot < 0 || step.afterSlot > 3 || step.times < 1) {
                 qWarning() << "校验失败：配方" << r.id << "的搅拌规则错误！";
                 recipeValid = false;
                 break;
@@ -354,11 +356,97 @@ void GameData::resetSave() {    m_save = SaveData();
     qDebug() << "存档已彻底重置（含磁盘文件）";
 }
 
+int GameData::maxRequiredCount(const QString &recipeId) const
+{
+    int maxCount = 0;
+    for (const TaskDef &task : m_tasks) {
+        for (const auto &target : task.targets) {
+            if (target.first == recipeId) {
+                maxCount = qMax(maxCount, target.second);
+            }
+        }
+    }
+    return maxCount;
+}
+
+bool GameData::buildSaveFromJson(const QJsonObject &obj,
+                                 SaveData &out,
+                                 bool verbose) const
+{
+    out = SaveData();
+
+    const QString house = obj.value("house").toString();
+    if (house != "gryffindor" && house != "slytherin"
+        && house != "ravenclaw" && house != "hufflepuff") {
+        if (verbose) qWarning() << "存档里的学院无效，已拒绝：" << house;
+        return false;
+    }
+    out.house = house;
+
+    const QJsonValue taskValue = obj.value("currentTask");
+    if (!taskValue.isUndefined() && !taskValue.isDouble()) {
+        if (verbose) qWarning() << "存档里的 currentTask 不是数字，已拒绝";
+        return false;
+    }
+    out.currentTask = qBound(0, taskValue.toInt(0), 3);
+
+    const QJsonValue nodeValue = obj.value("currentNode");
+    if (!nodeValue.isUndefined() && !nodeValue.isString()) {
+        if (verbose) qWarning() << "存档里的 currentNode 不是字符串，已拒绝";
+        return false;
+    }
+
+    QString savedNode = nodeValue.toString();
+    if (!savedNode.isEmpty() && !storyNodeExists(savedNode)) {
+        if (verbose) qWarning() << "存档里的剧情节点不存在，已清除：" << savedNode;
+        savedNode.clear();
+    }
+    out.currentNode = savedNode;
+
+    for (const QJsonValue &c : obj.value("unlockedChars").toArray()) {
+        if (c.isString() && !c.toString().isEmpty()) {
+            out.unlockedChars.append(c.toString());
+        }
+    }
+
+    const QJsonObject progressObj = obj.value("bottleProgress").toObject();
+    for (auto it = progressObj.begin(); it != progressObj.end(); ++it) {
+        if (!it.value().isDouble()) {
+            continue;
+        }
+        if (recipeById(it.key()).id.isEmpty()) {
+            if (verbose) qWarning() << "存档里的配方不存在，已忽略：" << it.key();
+            continue;
+        }
+
+        const int count = it.value().toInt(-1);
+        if (count < 0) {
+            if (verbose) qWarning() << "存档中的瓶数为负数或无效，已忽略：" << it.key();
+            continue;
+        }
+
+        // 瓶数不能超过任务目标数，避免手工改档带出 99 瓶这种进度
+        const int maxCount = maxRequiredCount(it.key());
+        int clamped = count;
+        if (maxCount > 0 && count > maxCount) {
+            clamped = maxCount;
+            if (verbose) {
+                qWarning() << "存档中的瓶数超过任务目标，已截断："
+                           << it.key() << count << "->" << clamped;
+            }
+        }
+        out.bottleProgress[it.key()] = clamped;
+    }
+
+    return true;
+}
+
 bool GameData::loadFromDisk() {
     QString savePath = effectiveSaveFilePath();
     QFile file(savePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        resetSave(); // 无存档，重置内存
+        // 没有可读存档时只清内存，不动磁盘文件
+        m_save = SaveData();
         return false;
     }
 
@@ -368,54 +456,18 @@ bool GameData::loadFromDisk() {
 
     if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
         qWarning() << "存档损坏，重置内存";
-        resetSave(); // 存档损坏，重置内存
+        m_save = SaveData();
         return false;
     }
 
-    QJsonObject obj = doc.object();
-
-    // 校验 house
-    QString house = obj.value("house").toString();
-    if (house != "gryffindor" && house != "slytherin" && house != "ravenclaw" && house != "hufflepuff") {
-        resetSave();
+    SaveData loaded;
+    if (!buildSaveFromJson(doc.object(), loaded, true)) {
+        qWarning() << "存档内容校验失败，重置内存";
+        m_save = SaveData();
         return false;
     }
 
-    m_save.house = house;
-    m_save.currentTask = qBound(0, obj.value("currentTask").toInt(0), 3);
-
-    QString savedNode = obj.value("currentNode").toString();
-    if (!savedNode.isEmpty() && !storyNodeExists(savedNode)) {
-        qWarning() << "存档里的剧情节点不存在，已清除：" << savedNode;
-        savedNode.clear();
-    }
-    m_save.currentNode = savedNode;
-
-    m_save.unlockedChars.clear();
-    for (const QJsonValue &c : obj.value("unlockedChars").toArray()) {
-        if (c.isString() && !c.toString().isEmpty()) {
-            m_save.unlockedChars.append(c.toString());
-        }
-    }
-
-    m_save.bottleProgress.clear();
-    QJsonObject progressObj = obj.value("bottleProgress").toObject();
-    for (auto it = progressObj.begin(); it != progressObj.end(); ++it) {
-        if (!it.value().isDouble()) {
-            continue;
-        }
-        if (recipeById(it.key()).id.isEmpty()) {
-            qWarning() << "存档里的配方不存在，已忽略：" << it.key();
-            continue;
-        }
-        int count = it.value().toInt(-1);
-        if (count >= 0) {
-            m_save.bottleProgress[it.key()] = count;
-        } else {
-            qWarning() << "存档中的瓶数为负数或无效，已忽略：" << it.key();
-        }
-    }
-
+    m_save = loaded;
     return true;
 }
 
@@ -456,12 +508,27 @@ bool GameData::saveToDisk() {    QJsonObject saveObj;
         return false;
     }
 
+    // 新存档已经落盘成功，把 exe 旁边的旧档改名留底。
+    // 直接删掉风险太大，但也不能让它继续冒充「可用存档」，
+    // 否则新档哪天损坏，会悄悄回退到很旧的进度。
+    const QString legacyPath = legacySaveFilePath();
+    if (QFile::exists(legacyPath)) {
+        const QString backupPath = legacyPath + ".migrated";
+        if (QFile::exists(backupPath) && !QFile::remove(backupPath)) {
+            qWarning() << "旧存档备份文件无法覆盖：" << backupPath;
+        }
+        if (QFile::rename(legacyPath, backupPath)) {
+            qInfo() << "旧存档已迁移备份：" << backupPath;
+        } else {
+            qWarning() << "旧存档备份失败，仍保留原文件：" << legacyPath;
+        }
+    }
+
     return true;
 }
 
 bool GameData::hasSave() {
-    QString savePath = effectiveSaveFilePath();
-    QFile file(savePath);
+    QFile file(effectiveSaveFilePath());
     if (!file.exists()) return false;
 
     if (!file.open(QIODevice::ReadOnly)) return false;
@@ -473,22 +540,7 @@ bool GameData::hasSave() {
         return false;
     }
 
-    // 和 loadFromDisk 用同一套有效性规则，坏档就别显示「继续游戏」
-    QJsonObject obj = doc.object();
-    QString house = obj.value("house").toString();
-    if (house != "gryffindor" && house != "slytherin" && house != "ravenclaw" && house != "hufflepuff") {
-        return false;
-    }
-
-    const int task = obj.value("currentTask").toInt(0);
-    if (task < 0 || task > 3) {
-        return false;
-    }
-
-    const QString node = obj.value("currentNode").toString();
-    if (!node.isEmpty() && !storyNodeExists(node)) {
-        return false;
-    }
-
-    return true;
+    // 与 loadFromDisk 共用同一套校验规则，避免「能继续」却读不进来
+    SaveData probe;
+    return buildSaveFromJson(doc.object(), probe, false);
 }

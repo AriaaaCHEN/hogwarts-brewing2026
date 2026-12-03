@@ -89,6 +89,17 @@ ChatDialog::ChatDialog(QWidget *parent)
     m_sendButton->setDefault(false);
     m_sendButton->setCursor(Qt::PointingHandCursor);
 
+    // ==================== 加载提示 ====================
+    // 发送按钮的箭头是画在背景图上的透明热区，把文字塞进按钮里看不见，
+    // 所以单独放一条可见的「正在输入」提示。
+    m_loadingLabel = new QLabel(this);
+    m_loadingLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_loadingLabel->setStyleSheet(
+        "QLabel { background-color: rgba(210, 240, 210, 220); color: #2F4F2F;"
+        " border-radius: 10px; padding-left: 10px; font-size: 12px; }"
+        );
+    m_loadingLabel->hide();
+
     // ==================== 信号槽连接 ====================
     connect(m_backButton, &QPushButton::clicked, this, &ChatDialog::requestBack);
 
@@ -187,12 +198,15 @@ void ChatDialog::setCharacter(const QString &charId)
     m_scrollArea->setGeometry(scrollX, scrollY, scrollW, scrollH);
     m_messageInput->setGeometry(inputX, inputY, inputW, inputH);
     m_sendButton->setGeometry(sendX, sendY, sendW, sendH);
+    m_loadingLabel->setGeometry(inputX, inputY - 30, 165, 24);
+    m_loadingLabel->raise();
     // =====================================================================
 
     // 重置聊天区域高度，自适应变化
     m_contentWidget->setMinimumHeight(m_scrollArea->height());
 
     m_characterName = characterName;
+    m_loadingLabel->setText(characterName + "正在输入……");
     m_currentGreeting = greeting;
     appendMessage(m_characterName, greeting);
 }
@@ -249,22 +263,49 @@ void ChatDialog::setLoading(bool isLoading)
     if (isLoading) {
         m_messageInput->setEnabled(false);
         m_sendButton->setEnabled(false);
-        m_sendButton->setText("...");
+        if (m_loadingLabel) {
+            m_loadingLabel->show();
+            m_loadingLabel->raise();
+        }
     }
     else {
         m_messageInput->setEnabled(true);
         m_sendButton->setEnabled(true);
-        m_sendButton->setText("发送");
+        if (m_loadingLabel) {
+            m_loadingLabel->hide();
+        }
     }
 }
 
 // ==================== 追加聊天消息 ====================
 void ChatDialog::appendMessage(const QString &sender, const QString &text)
 {
+    const QString bubbleStyle =
+        (sender == "我")
+        ? QStringLiteral("QLabel { background-color: rgba(255, 255, 255, 220); border-radius: 8px; padding: 6px; color: black; }")
+        : QStringLiteral("QLabel { background-color: rgba(210, 240, 210, 220); border-radius: 8px; padding: 6px; color: black; }");
+
+    appendBubble(sender, text, bubbleStyle);
+}
+
+// ==================== 追加界面提示（不写入聊天历史） ====================
+void ChatDialog::appendNotice(const QString &text)
+{
+    appendBubble(QString(), text,
+                 QStringLiteral("QLabel { background-color: rgba(255, 238, 238, 235);"
+                                " border: 1px solid rgba(170, 60, 60, 120);"
+                                " border-radius: 8px; padding: 6px; color: #7a1f1f; }"));
+}
+
+void ChatDialog::appendBubble(const QString &sender,
+                              const QString &text,
+                              const QString &styleSheet)
+{
     if (!m_contentWidget || !m_scrollArea) return;
 
     QLabel *messageLabel = new QLabel(m_contentWidget);
-    const QString messageText = sender + "：\n" + text;
+    const QString messageText =
+        sender.isEmpty() ? text : sender + "：\n" + text;
     messageLabel->setText(messageText);
     messageLabel->setWordWrap(true);
     messageLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -283,11 +324,7 @@ void ChatDialog::appendMessage(const QString &sender, const QString &text)
     const int bubbleHeight = qMax(60, textRect.height() + 28);
     messageLabel->setFixedHeight(bubbleHeight);
 
-    if (sender == "我") {
-        messageLabel->setStyleSheet("QLabel { background-color: rgba(255, 255, 255, 220); border-radius: 8px; padding: 6px; color: black; }");
-    } else {
-        messageLabel->setStyleSheet("QLabel { background-color: rgba(210, 240, 210, 220); border-radius: 8px; padding: 6px; color: black; }");
-    }
+    messageLabel->setStyleSheet(styleSheet);
 
     int messageX = 8;
     if (sender == "我") { messageX = contentWidth - bubbleWidth - 8; }

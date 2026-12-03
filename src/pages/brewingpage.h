@@ -30,7 +30,7 @@ public slots:
 
 signals:
     void potionBrewed(const QString &recipeId, bool success);
-    void taskFinished(int taskId, int stars); // 保留此信号以防 MainWindow 崩溃，但内部传 0
+    void taskFinished(int taskId);
     void requestBack();
     void navMenuClicked();
     void navTaskClicked();
@@ -47,6 +47,7 @@ private slots:
     void onDosePlusClicked();
     void onStirClicked();
     void onBrewTimerTimeout();
+    void onResultTimeout();
     void onResetClicked();
 
 private:
@@ -54,7 +55,6 @@ private:
 
     QLabel *bgLabel = nullptr; // 背景图 QLabel
     QLabel *topInfoLabel = nullptr;
-    QLabel *stirHintLabel = nullptr;
     QLabel *resultImageLabel = nullptr; // 药水图展示位
     QPushButton *navBtns[3] = {nullptr, nullptr, nullptr};
 
@@ -73,6 +73,19 @@ private:
     QProgressBar *brewProgressBar = nullptr;
     QTimer *brewTimer = nullptr;
     QTimer *statusResetTimer = nullptr;
+    QTimer *resultTimer = nullptr;
+
+    // 结算结果延迟展示期间，玩家可能切页、返回标题或开新游戏，
+    // 这些挂起动作必须在离开操作台时取消，不能事后再把玩家拽回旧剧情。
+    enum class PendingResult {
+        None,
+        ContinueAfterSuccess,
+        FailedStory,
+        TaskComplete
+    };
+    PendingResult pendingResult = PendingResult::None;
+    QString pendingRecipeId;
+    int pendingTaskId = 0;
 
     int currentTaskId = 0;
     QMap<QString, int> recipeProgress;
@@ -84,17 +97,15 @@ private:
 
     bool isBrewing = false;
     bool isPaused = false;
-    bool currentTaskCompleted = false;
     int remainingSeconds = 0;
     int totalBrewSeconds = 0;
-
-    unsigned long long stirHintGeneration = 0;
 
     void updateSlotHighlight();
     void updateSlotDisplay(int slotIndex);
     void updateDoseColor(int slotIndex);
     void updateTaskProgressLabel();
     void setOperationEnabled(bool enabled);
+    void setNavigationEnabled(bool enabled);
     void clearSlots();
     void clearSlotsAfter(int slotIndex);
     void resetStirProgressFrom(int slotIndex);
@@ -109,14 +120,15 @@ private:
     bool canPlaceNextIngredient(int slotIndex, const QString &materialId);
 
     Recipe findPartialRecipe() const;
-    QString identifyRecipeId() const;
     QString identifyRecipeIdLoose() const;
     bool checkRecipe(QString &recipeId) const;
     int getBrewDuration(const QString &recipeId) const;
 
     bool isTaskComplete() const;
-    bool isRecipeTargetComplete(const QString &recipeId) const;
     QString materialDisplayName(const QString &materialId) const;
+
+    void scheduleResult(PendingResult kind, const QString &recipeId, int taskId);
+    void cancelPendingResult();
 };
 
 #endif // BREWINGPAGE_H

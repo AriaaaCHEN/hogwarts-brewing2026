@@ -89,7 +89,7 @@ void saveGameQuietly(const char *where)
     QMessageBox::warning(
         nullptr,
         "存档失败",
-        "进度没能写入磁盘，可能是程序所在目录没有写入权限。\n"
+        "进度没能写入用户数据目录，可能是磁盘空间不足或目录权限异常。\n"
         "目前还能继续玩，但重启后这部分进度可能丢失。");
 }
 
@@ -254,7 +254,7 @@ MainWindow::MainWindow(QWidget *parent)
     // ==========================================
 
     connect(m_brewingPage, &BrewingPage::taskFinished, this,
-            [this](int taskId, int /*stars*/) { // stars参数废弃，直接忽略
+            [this](int taskId) {
 
                 if (taskId == 0) {
 
@@ -412,6 +412,13 @@ MainWindow::MainWindow(QWidget *parent)
 
                 if (restoreHistory) {
                     m_chatDialog->setHistory(m_chatHistories.value(charId));
+                } else {
+                    // restoreHistory=false 表示「开始新对话」：
+                    // 界面重新显示开场白，模型上下文也必须同步清空，
+                    // 否则模型还记着上一轮聊天，UI 和实际上下文会对不上。
+                    m_chatHistories.insert(charId, QJsonArray());
+                    ensureChatHistoryInitialized(charId);
+                    saveChatHistories();
                 }
 
                 // 如果该角色的请求仍在进行，重新进入时继续显示加载状态。
@@ -818,6 +825,11 @@ void MainWindow::sendChatApiRequest(const QString &charId,
 
     // 保留项目现有配置位置，方便继续使用当前 config.ini。
     const QString configPath = apiConfigFilePath();
+
+    // 明确打印最终采用的配置绝对路径，避免改了项目根目录的 config.ini
+    // 却不知道程序实际读的是 exe 旁边那一份。
+    qInfo() << "读取 API 配置文件：" << QFileInfo(configPath).absoluteFilePath();
+
     const QSettings settings(configPath, QSettings::IniFormat);
 
     // 火山方舟 Chat Completions 官方数据面接口。
@@ -891,16 +903,16 @@ void MainWindow::sendChatApiRequest(const QString &charId,
     // ==================== 3. 检查 API 配置 ====================
 
     if (apiUrl.isEmpty() || apiKey.isEmpty() || modelName.isEmpty()) {
-        qWarning() << "API 配置不完整，未发送网络请求。配置文件：" << configPath
-                   << "；请检查 [api] 下的 url、key、model。";
+        const QString reason =
+            QStringLiteral("API 配置不完整，请检查 [api] 下的 url、key、model");
 
         m_isRequesting[charId] = false;
 
         // 配置缺失和网络失败保持一致：关掉兜底就明确提示，不偷偷用本地回复
         if (fallbackOnError) {
             useLocalFallbackReply(charId);
-        } else if (m_chatDialog->getCurrentCharId() == charId) {
-            m_chatDialog->setLoading(false);
+        } else {
+            showChatFailureNotice(charId, reason);
         }
         return;
     }
@@ -915,14 +927,12 @@ void MainWindow::sendChatApiRequest(const QString &charId,
         const QString reason =
             QStringLiteral("API URL 无效，必须填写有效的 HTTPS 地址");
 
-        qWarning() << reason << apiUrl;
-
         m_isRequesting[charId] = false;
 
         if (fallbackOnError) {
             useLocalFallbackReply(charId);
-        } else if (m_chatDialog->getCurrentCharId() == charId) {
-            m_chatDialog->setLoading(false);
+        } else {
+            showChatFailureNotice(charId, reason);
         }
 
         return;
@@ -969,14 +979,13 @@ void MainWindow::sendChatApiRequest(const QString &charId,
             m_isRequesting[charId] = false;
 
             auto fail = [this, charId, fallbackOnError](const QString &reason) {
-                qWarning() << "AI 请求失败：" << reason;
-
                 if (fallbackOnError) {
                     // 用户消息保留在历史中；本地回复也会追加到历史，
                     // 保证界面显示内容与下一次请求上下文一致。
                     useLocalFallbackReply(charId);
-                } else if (m_chatDialog->getCurrentCharId() == charId) {
-                    m_chatDialog->setLoading(false);
+                } else {
+                    // 关闭兜底时不能只写日志，否则玩家看到的是一句没有回复的独白
+                    showChatFailureNotice(charId, reason);
                 }
 
                 // fallbackOnError=false 时保留已显示、已保存的用户消息，
@@ -1063,6 +1072,24 @@ void MainWindow::sendChatApiRequest(const QString &charId,
                 m_chatDialog->setLoading(false);
             }
         });
+}
+
+
+// ==================== 请求失败的可见提示 ====================
+
+void MainWindow::showChatFailureNotice(const QString &charId,
+                                       const QString &reason)
+{
+    qWarning() << "AI 请求失败：" << reason;
+
+    if (m_chatDialog->getCurrentCharId() != charId) {
+        return;
+    }
+
+    // 只加界面提示，不写进聊天历史，避免把错误信息喂给模型
+    m_chatDialog->appendNotice(
+        QStringLiteral("请求失败，请检查网络或 API 配置。"));
+    m_chatDialog->setLoading(false);
 }
 
 

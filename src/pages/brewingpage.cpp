@@ -59,16 +59,6 @@ BrewingPage::BrewingPage(QWidget *parent)
         "QLabel { background-color: transparent; color: #4A2E15; border: none; }"
         );
 
-    // 搅拌次数提示（恢复显示文字）
-    stirHintLabel = new QLabel(this);
-    stirHintLabel->setGeometry(450, 65, 380, 32);
-    stirHintLabel->setAlignment(Qt::AlignCenter);
-    stirHintLabel->setFont(QFont("Microsoft YaHei", 14, QFont::Bold));
-    stirHintLabel->setStyleSheet(
-        "QLabel { background-color: transparent; color: #8B4513; border: none; }"
-        );
-    stirHintLabel->hide();
-
     // 药水成品/失败展示图（留空位）
     resultImageLabel = new QLabel(this);
     resultImageLabel->setGeometry(490, 260, 300, 300);
@@ -290,6 +280,11 @@ BrewingPage::BrewingPage(QWidget *parent)
     statusResetTimer->setSingleShot(true);
     connect(statusResetTimer, &QTimer::timeout, this, &BrewingPage::updateTaskProgressLabel);
 
+    // 结算结果展示 2 秒后再推进剧情；这个计时器必须在切页/新游戏时能取消。
+    resultTimer = new QTimer(this);
+    resultTimer->setSingleShot(true);
+    connect(resultTimer, &QTimer::timeout, this, &BrewingPage::onResultTimeout);
+
     setupTask(0);
 }
 
@@ -297,9 +292,9 @@ BrewingPage::BrewingPage(QWidget *parent)
 
 void BrewingPage::setupTask(int taskId)
 {
+    cancelPendingResult();
     if (statusResetTimer) statusResetTimer->stop();
-    ++stirHintGeneration;
-    if (stirHintLabel) stirHintLabel->hide();
+    if (resultImageLabel) resultImageLabel->hide();
 
     if (brewTimer) brewTimer->stop();
 
@@ -341,7 +336,7 @@ void BrewingPage::setupTask(int taskId)
         }
         clearSlots();
         setOperationEnabled(false);
-        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId, 0); });
+        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId); });
         return;
     }
     updateSlotHighlight();
@@ -360,6 +355,9 @@ void BrewingPage::pauseBrewing()
 void BrewingPage::hideEvent(QHideEvent *event)
 {
     pauseBrewing();
+    // 离开操作台时，尚未触发的成功/失败/通关回调一律作废，
+    // 否则玩家已经回到标题或开了新游戏，两秒后还会被旧剧情拽走。
+    cancelPendingResult();
     QWidget::hideEvent(event);
 }
 
@@ -569,9 +567,6 @@ void BrewingPage::startBrewing()
         }
     }
 
-    ++stirHintGeneration;
-    if (stirHintLabel) stirHintLabel->hide();
-
     // 根据玩家当前放入的原料组合识别实际正在制作的配方。
     const Recipe currentRecipe = findPartialRecipe();
 
@@ -670,16 +665,7 @@ void BrewingPage::onBrewTimerTimeout()
             resultImageLabel->show();
             resultImageLabel->raise();
         }
-
-        // 先让做坏的药水图停留 2 秒，再切到海格/分院帽的对白
-        QTimer::singleShot(2000, this, [this, recipeId]() {
-            emit potionBrewed(recipeId, false);
-        });
     }
-
-    QTimer::singleShot(2000, this, [this]() {
-        if (resultImageLabel) resultImageLabel->hide();
-    });
 
     if (success) {
         const TaskDef task = GameData::instance().taskById(currentTaskId);
@@ -720,11 +706,8 @@ void BrewingPage::onBrewTimerTimeout()
 
             clearSlots();
             setOperationEnabled(false);
-            // 最后一瓶的成品图也先停 2 秒，再切到剧情页，避免刚显示就被盖掉
-            const int finishedTaskId = currentTaskId;
-            QTimer::singleShot(2000, this, [this, finishedTaskId]() {
-                emit taskFinished(finishedTaskId, 0);
-            });
+            // 最后一瓶的成品图也先停 2 秒，再切到剧情页；离开操作台会取消
+            scheduleResult(PendingResult::TaskComplete, recipeId, currentTaskId);
             return;
         }
 
@@ -746,18 +729,93 @@ void BrewingPage::onBrewTimerTimeout()
 
     clearSlots();
 
-    // 成功时立刻恢复操作；失败时先让失败图停留 2 秒，这期间不让点，避免重复开熬
+    // 结果图要停留 2 秒，这段时间保持操作锁定：
+    // 成品图正好压在槽位 2、3 和剂量按钮上，提前开放会点到图后面的控件。
+    setOperationEnabled(false);
     if (success) {
-        setOperationEnabled(true);
+        scheduleResult(PendingResult::ContinueAfterSuccess, recipeId, currentTaskId);
     } else {
-        setOperationEnabled(false);
-        QTimer::singleShot(2000, this, [this]() { setOperationEnabled(true); });
+        scheduleResult(PendingResult::FailedStory, recipeId, currentTaskId);
     }
 
     if (brewProgressBar) {
         brewProgressBar->setValue(0);
         brewProgressBar->setFormat("%p%");
         brewProgressBar->hide();
+    }
+}
+
+// ==================== 9.1 结算结果的延迟推进 ====================
+
+void BrewingPage::scheduleResult(PendingResult kind,
+                                 const QString &recipeId,
+                                 int taskId)
+{
+    pendingResult = kind;
+    pendingRecipeId = recipeId;
+    pendingTaskId = taskId;
+
+    // 结果展示的 2 秒内明确不允许打开菜单/任务/聊天，
+    // 否则玩家可能一边看着结算图一边离开，旧回调再把人拽进剧情。
+    setNavigationEnabled(false);
+
+    if (!resultTimer) {
+        onResultTimeout();
+        return;
+    }
+
+    // 2 秒展示时间；重复进入结算时重新计时，不会叠出多个回调。
+    resultTimer->start(2000);
+}
+
+void BrewingPage::cancelPendingResult()
+{
+    if (resultTimer) {
+        resultTimer->stop();
+    }
+    pendingResult = PendingResult::None;
+    pendingRecipeId.clear();
+    pendingTaskId = 0;
+
+    // 取消挂起结果时恢复导航，页面还可能停留在操作台
+    setNavigationEnabled(true);
+}
+
+void BrewingPage::onResultTimeout()
+{
+    const PendingResult kind = pendingResult;
+    const QString recipeId = pendingRecipeId;
+    const int taskId = pendingTaskId;
+
+    pendingResult = PendingResult::None;
+    pendingRecipeId.clear();
+    pendingTaskId = 0;
+
+    if (kind == PendingResult::None) {
+        return;
+    }
+
+    if (resultImageLabel) {
+        resultImageLabel->hide();
+    }
+
+    setNavigationEnabled(true);
+
+    switch (kind) {
+    case PendingResult::FailedStory:
+        // 失败图看够了，再切到海格/分院帽的对白
+        emit potionBrewed(recipeId, false);
+        setOperationEnabled(true);
+        break;
+    case PendingResult::ContinueAfterSuccess:
+        setOperationEnabled(true);
+        break;
+    case PendingResult::TaskComplete:
+        // 最后一瓶：保持锁定，直接进入结算剧情
+        emit taskFinished(taskId);
+        break;
+    case PendingResult::None:
+        break;
     }
 }
 
@@ -789,49 +847,6 @@ Recipe BrewingPage::findPartialRecipe() const
         if (matches) return recipe;
     }
     return Recipe{};
-}
-
-QString BrewingPage::identifyRecipeId() const
-{
-    int actualCount = 0;
-    for (int i = 0; i < SLOT_COUNT; ++i) {
-        if (!slotMaterials[i].isEmpty()) ++actualCount;
-    }
-    if (actualCount == 0) return QString();
-
-    const TaskDef task = GameData::instance().taskById(currentTaskId);
-    for (const auto &target : task.targets) {
-        const Recipe recipe = GameData::instance().recipeById(target.first);
-        if (recipe.id.isEmpty() || actualCount != recipe.ingredients.size()) continue;
-
-        bool matched = true;
-        bool expectedSlots[SLOT_COUNT] = {false};
-
-        for (const IngredientRule &rule : recipe.ingredients) {
-            if (rule.slotIndex < 0 || rule.slotIndex >= SLOT_COUNT || expectedSlots[rule.slotIndex]) {
-                matched = false; break;
-            }
-            expectedSlots[rule.slotIndex] = true;
-            const int slot = rule.slotIndex;
-            if (slotMaterials[slot].isEmpty() || slotMaterials[slot] != rule.id) {
-                matched = false; break;
-            }
-            if (slotDoses[slot] < rule.minDose || slotDoses[slot] > rule.maxDose) {
-                matched = false; break;
-            }
-        }
-        if (!matched) continue;
-
-        for (const StirStep &step : recipe.stirSteps) {
-            if (step.afterSlot < 0 || step.afterSlot >= SLOT_COUNT || !expectedSlots[step.afterSlot] ||
-                step.times < 0 || stirCounts[step.afterSlot] < step.times) {
-                matched = false; break;
-            }
-        }
-        if (!matched) continue;
-        return recipe.id;
-    }
-    return QString();
 }
 
 QString BrewingPage::identifyRecipeIdLoose() const
@@ -1053,8 +1068,6 @@ void BrewingPage::onResetClicked()
     if (statusResetTimer) statusResetTimer->stop();
     if (isBrewing) return;
 
-    ++stirHintGeneration;
-    if (stirHintLabel) stirHintLabel->hide();
     clearSlots();
 
     if (brewProgressBar) brewProgressBar->setValue(0);
@@ -1089,17 +1102,6 @@ int BrewingPage::firstEmptySlot() const
 }
 
 // ==================== 13. 任务进度 ====================
-
-bool BrewingPage::isRecipeTargetComplete(const QString &recipeId) const
-{
-    const TaskDef task = GameData::instance().taskById(currentTaskId);
-    for (const auto &target : task.targets) {
-        if (target.first == recipeId) {
-            return recipeProgress.value(recipeId, 0) >= target.second;
-        }
-    }
-    return false;
-}
 
 bool BrewingPage::isTaskComplete() const
 {
@@ -1146,6 +1148,13 @@ void BrewingPage::setOperationEnabled(bool enabled)
     if (stirBtn) stirBtn->setEnabled(enabled);
     if (startBrewBtn) startBrewBtn->setEnabled(enabled);
     if (resetBtn) resetBtn->setEnabled(enabled);
+}
+
+void BrewingPage::setNavigationEnabled(bool enabled)
+{
+    for (QPushButton *btn : navBtns) {
+        if (btn) btn->setEnabled(enabled);
+    }
 }
 
 // ==================== 15. 材料名称映射 ====================

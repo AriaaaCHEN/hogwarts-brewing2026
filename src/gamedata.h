@@ -50,9 +50,9 @@ public:
     static GameData& instance();
     SaveData& save();
     QList<Recipe> recipes();
-    Recipe recipeById(const QString& id);
+    Recipe recipeById(const QString& id) const;
     QList<TaskDef> tasks();
-    TaskDef taskById(int taskId);
+    TaskDef taskById(int taskId) const;
 
     void loadAll();
     bool loadFromDisk();
@@ -75,6 +75,13 @@ private:
 
     void loadCharacters();
     QJsonObject characterById(const QString& charId) const;
+
+    // 读档与「继续游戏」共用同一套校验：字段类型、任务范围、剧情节点、
+    // 配方存在性和瓶数上限都在这里判断，避免两处规则不一致。
+    bool buildSaveFromJson(const QJsonObject &obj,
+                           SaveData &out,
+                           bool verbose) const;
+    int maxRequiredCount(const QString &recipeId) const;
 };
 
 #endif // GAMEDATA_H

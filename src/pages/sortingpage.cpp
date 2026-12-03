@@ -343,7 +343,7 @@ void SortingPage::onHouseClicked(const QString& house)
 
     // 加上“确定”和“再想想”按钮
     QPushButton *yesBtn = msgBox.addButton("就选这个！", QMessageBox::YesRole);
-    QPushButton *noBtn = msgBox.addButton("我再想想", QMessageBox::NoRole);
+    msgBox.addButton("我再想想", QMessageBox::NoRole);
     
     msgBox.exec();
 
