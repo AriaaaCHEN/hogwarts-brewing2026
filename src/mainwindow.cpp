@@ -260,6 +260,16 @@ MainWindow::MainWindow(QWidget *parent)
 
                 if (taskId < 0 || taskId > 2) return;
 
+                // 旧信号防护：只有任务号仍是存档里的当前任务才处理。
+                // BrewingPage 恢复「瓶数已达标」的存档时会补发一次 taskFinished，
+                // 如果玩家在那之前切页或开了新游戏，这条信号已经过期，
+                // 不校验就会把新游戏的 currentTask 多推一格、播错剧情。
+                if (taskId != GameData::instance().save().currentTask) {
+                    qWarning() << "忽略过期的任务完成信号：" << taskId
+                               << "，当前任务：" << GameData::instance().save().currentTask;
+                    return;
+                }
+
                 // 先把任务号推进并清掉旧任务瓶数，再切剧情。
                 // 清瓶数必须放在这里：BrewingPage 在成品图展示期间不能提前清，
                 // 否则玩家在 2 秒内退出，存档会变成「旧任务 + 0 瓶」。
@@ -446,6 +456,16 @@ MainWindow::MainWindow(QWidget *parent)
                         QStringLiteral("请求失败，请检查网络或 API 配置。"));
                     m_chatDialog->setLoading(false);
                     m_chatPendingFailure[charId] = false;
+                    // 提示已经补发给玩家，同步磁盘，重启后不再重复提示
+                    saveChatHistories();
+                }
+
+                // 上次聊天记录没能写进磁盘：在这里补一条非阻塞提示，
+                // 只提示一次，不弹框也不打断游戏流程。
+                if (m_chatSaveFailurePending) {
+                    m_chatDialog->appendNotice(
+                        QStringLiteral("聊天记录未能写入磁盘，重启后可能丢失。请检查磁盘空间或目录权限。"));
+                    m_chatSaveFailurePending = false;
                 }
 
                 QPoint globalPos =
@@ -573,6 +593,7 @@ MainWindow::MainWindow(QWidget *parent)
 void MainWindow::loadChatHistories()
 {
     m_chatHistories.clear();
+    m_chatPendingFailure.clear();
 
     const QString path = chatHistoryFilePath();
     QFile file(path);
@@ -673,11 +694,24 @@ void MainWindow::loadChatHistories()
         m_chatHistories.insert(it.key(), normalizedHistory);
     }
 
+    // 恢复「上次请求失败、还没给玩家提示」的标记。
+    // 旧版本文件没有 pendingFailure 字段时，这里得到空对象，行为不变。
+    const QJsonObject pendingFailureObject =
+        root.value("pendingFailure").toObject();
+
+    for (auto it = pendingFailureObject.constBegin();
+         it != pendingFailureObject.constEnd();
+         ++it) {
+        if (it.value().toBool()) {
+            m_chatPendingFailure.insert(it.key(), true);
+        }
+    }
+
     qDebug() << "已恢复角色聊天历史：" << m_chatHistories.size() << "个角色";
 }
 
 
-bool MainWindow::saveChatHistories() const
+bool MainWindow::saveChatHistories()
 {
     const QString path = chatHistoryFilePath();
 
@@ -689,9 +723,21 @@ bool MainWindow::saveChatHistories() const
         historiesObject.insert(it.key(), it.value());
     }
 
+    // 请求失败的标记也一起落盘：只存在内存里的话，
+    // 玩家关掉窗口直接退出，重启后会看到一条没有解释的用户消息。
+    QJsonObject pendingFailureObject;
+    for (auto it = m_chatPendingFailure.constBegin();
+         it != m_chatPendingFailure.constEnd();
+         ++it) {
+        if (it.value()) {
+            pendingFailureObject.insert(it.key(), true);
+        }
+    }
+
     QJsonObject root;
     root.insert("version", 1);
     root.insert("histories", historiesObject);
+    root.insert("pendingFailure", pendingFailureObject);
 
     const QByteArray data =
         QJsonDocument(root).toJson(QJsonDocument::Indented);
@@ -700,6 +746,8 @@ bool MainWindow::saveChatHistories() const
 
     if (!file.open(QIODevice::WriteOnly)) {
         qWarning() << "聊天历史文件打开失败：" << file.errorString();
+        m_chatSaveFailurePending = true;
+        notifyChatSaveFailureIfVisible();
         return false;
     }
 
@@ -708,15 +756,32 @@ bool MainWindow::saveChatHistories() const
     if (bytesWritten != data.size()) {
         qWarning() << "聊天历史写入失败：" << file.errorString();
         file.cancelWriting();
+        m_chatSaveFailurePending = true;
+        notifyChatSaveFailureIfVisible();
         return false;
     }
 
     if (!file.commit()) {
         qWarning() << "聊天历史提交失败：" << file.errorString();
+        m_chatSaveFailurePending = true;
+        notifyChatSaveFailureIfVisible();
         return false;
     }
 
     return true;
+}
+
+
+void MainWindow::notifyChatSaveFailureIfVisible()
+{
+    // 窗口没开时保留 m_chatSaveFailurePending，等下次打开聊天再提示
+    if (!m_chatDialog || !m_chatDialog->isVisible()) {
+        return;
+    }
+
+    m_chatDialog->appendNotice(
+        QStringLiteral("聊天记录未能写入磁盘，重启后可能丢失。请检查磁盘空间或目录权限。"));
+    m_chatSaveFailurePending = false;
 }
 
 
@@ -1117,6 +1182,8 @@ void MainWindow::showChatFailureNotice(const QString &charId,
     if (!m_chatDialog->isVisible()
         || m_chatDialog->getCurrentCharId() != charId) {
         m_chatPendingFailure[charId] = true;
+        // 立即落盘，避免玩家直接退出后重启看不到这条提示
+        saveChatHistories();
         return;
     }
 
@@ -1124,7 +1191,12 @@ void MainWindow::showChatFailureNotice(const QString &charId,
     m_chatDialog->appendNotice(
         QStringLiteral("请求失败，请检查网络或 API 配置。"));
     m_chatDialog->setLoading(false);
-    m_chatPendingFailure[charId] = false;
+
+    // 提示已经显示出来，内存标记清掉并同步磁盘，免得重启后重复提示
+    if (m_chatPendingFailure.value(charId, false)) {
+        m_chatPendingFailure[charId] = false;
+        saveChatHistories();
+    }
 }
 
 

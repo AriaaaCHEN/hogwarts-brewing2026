@@ -343,8 +343,14 @@ QString GameData::getRandomOpener(const QString& charId) const {
 
 void GameData::resetSave() {    m_save = SaveData();
 
-    // 不仅清空内存，还要删掉磁盘上的 save.json（新旧两个位置都清）
-    const QStringList paths = { userSaveFilePath(), legacySaveFilePath() };
+    // 不仅清空内存，还要删掉磁盘上的 save.json（新旧两个位置都清）。
+    // .migrated 是 saveToDisk() 把旧档改名留底产生的备份，
+    // 玩家点「新游戏」时要一起清掉，否则旧进度会一直躺在 exe 目录里。
+    const QStringList paths = {
+        userSaveFilePath(),
+        legacySaveFilePath(),
+        legacySaveFilePath() + ".migrated"
+    };
     for (const QString &savePath : paths) {
         if (QFile::exists(savePath)) {
             if (!QFile::remove(savePath)) {
@@ -353,11 +359,13 @@ void GameData::resetSave() {    m_save = SaveData();
         }
     }
 
-    qDebug() << "存档已彻底重置（含磁盘文件）";
+    qDebug() << "存档已彻底重置（含磁盘文件与迁移备份）";
 }
 
 int GameData::maxRequiredCount(const QString &recipeId) const
 {
+    // 仅作参考查询：跨任务取该配方的最大需求数量。
+    // 存档校验已经改为按 currentTask 口径，不能再把这个值当成当前任务上限。
     int maxCount = 0;
     for (const TaskDef &task : m_tasks) {
         for (const auto &target : task.targets) {
@@ -427,6 +435,18 @@ bool GameData::buildSaveFromJson(const QJsonObject &obj,
     }
 
     const QJsonObject progressObj = obj.value("bottleProgress").toObject();
+
+    // 瓶数必须按「当前任务」的口径校验，不能再用跨所有任务的最大需求数。
+    // 反例：calming_draught 在任务 0 只要 1 瓶、任务 1 要 2 瓶，
+    // 若 currentTask=0 的存档里写着 2 瓶，旧的全局上限会放行，
+    // 恢复后 setupTask(0) 就把它当成「任务已完成」直接推进。
+    // 现在只保留当前任务 targets 里出现的配方，并按该任务的目标数截断。
+    QMap<QString, int> currentTargets;
+    const TaskDef currentTaskDef = taskById(out.currentTask);
+    for (const auto &target : currentTaskDef.targets) {
+        currentTargets.insert(target.first, target.second);
+    }
+
     for (auto it = progressObj.begin(); it != progressObj.end(); ++it) {
         if (!it.value().isDouble()) {
             continue;
@@ -442,14 +462,25 @@ bool GameData::buildSaveFromJson(const QJsonObject &obj,
             continue;
         }
 
-        // 瓶数不能超过任务目标数，避免手工改档带出 99 瓶这种进度
-        const int maxCount = maxRequiredCount(it.key());
+        // 当前任务不需要的配方进度一律丢弃：它既不该出现在存档里，
+        // 留着也会在切任务后和新进度混在一起。
+        if (!currentTargets.contains(it.key())) {
+            if (verbose) {
+                qWarning() << "存档中的配方不属于当前任务，已忽略："
+                           << it.key() << "，当前任务：" << out.currentTask;
+            }
+            continue;
+        }
+
+        // 瓶数不能超过当前任务对该配方的目标数
+        const int maxCount = currentTargets.value(it.key());
         int clamped = count;
         if (maxCount > 0 && count > maxCount) {
             clamped = maxCount;
             if (verbose) {
-                qWarning() << "存档中的瓶数超过任务目标，已截断："
-                           << it.key() << count << "->" << clamped;
+                qWarning() << "存档中的瓶数超过当前任务目标，已截断："
+                           << it.key() << count << "->" << clamped
+                           << "，当前任务：" << out.currentTask;
             }
         }
         out.bottleProgress[it.key()] = clamped;

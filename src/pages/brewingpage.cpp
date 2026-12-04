@@ -285,6 +285,14 @@ BrewingPage::BrewingPage(QWidget *parent)
     resultTimer->setSingleShot(true);
     connect(resultTimer, &QTimer::timeout, this, &BrewingPage::onResultTimeout);
 
+    // 恢复「任务已达标但要等 MainWindow 推进」的存档时补发 taskFinished。
+    // 用成员计时器而不是 QTimer::singleShot，hideEvent 里才能取消。
+    autoAdvanceTimer = new QTimer(this);
+    autoAdvanceTimer->setSingleShot(true);
+    connect(autoAdvanceTimer, &QTimer::timeout, this, [this]() {
+        emit taskFinished(currentTaskId);
+    });
+
     setupTask(0);
 }
 
@@ -332,7 +340,12 @@ void BrewingPage::setupTask(int taskId)
         // 「旧任务 + 0 瓶」的存档，继续游戏就得整项重做。
         clearSlots();
         setOperationEnabled(false);
-        QTimer::singleShot(0, this, [this]() { emit taskFinished(currentTaskId); });
+        // 等待自动推进的这一小段时间里也不要允许切页：
+        // 一旦切走，hideEvent 会取消补发，任务得等下次进来才推进。
+        setNavigationEnabled(false);
+        if (autoAdvanceTimer) {
+            autoAdvanceTimer->start(0);
+        }
         return;
     }
     updateSlotHighlight();
@@ -779,6 +792,11 @@ void BrewingPage::cancelPendingResult()
 {
     if (resultTimer) {
         resultTimer->stop();
+    }
+    // setupTask 恢复已完成任务时排队的补发也要一起取消，
+    // 否则玩家切页或开新游戏后，旧 taskFinished 还会推进任务号。
+    if (autoAdvanceTimer) {
+        autoAdvanceTimer->stop();
     }
     pendingResult = PendingResult::None;
     pendingRecipeId.clear();

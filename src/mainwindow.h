@@ -50,7 +50,7 @@ private:
 
     // 弹窗
     ChatListPage *m_chatListPage;
-    ChatDialog *m_chatDialog;
+    ChatDialog *m_chatDialog = nullptr;
     MenuDialog *m_menuDialog;
     TaskDialog *m_taskDialog;
 
@@ -77,8 +77,16 @@ private:
     // 请求失败时聊天窗口不在前台，先记下角色，下次打开该角色补一次提示。
     QMap<QString, bool> m_chatPendingFailure;
 
+    // 聊天历史写盘失败过，等聊天窗口下次出现时补一条提示。
+    // 只提示一次，避免每次保存失败都刷屏。
+    bool m_chatSaveFailurePending = false;
+
     void loadChatHistories();
-    bool saveChatHistories() const;
+    bool saveChatHistories();
+
+    // 聊天历史写盘失败时，如果聊天窗口正开着就立刻补一条提示；
+    // 窗口没开则保留标记，等下次打开再显示。
+    void notifyChatSaveFailureIfVisible();
     void ensureChatHistoryInitialized(const QString &charId);
     void trimChatHistory(QJsonArray &history, int historyLimit) const;
 

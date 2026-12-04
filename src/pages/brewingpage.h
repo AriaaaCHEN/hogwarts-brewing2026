@@ -75,6 +75,12 @@ private:
     QTimer *statusResetTimer = nullptr;
     QTimer *resultTimer = nullptr;
 
+    // setupTask() 恢复「瓶数已达标、任务尚未推进」的存档时，
+    // 会用这个计时器补发一次 taskFinished。
+    // 必须是成员计时器，hideEvent()/cancelPendingResult() 才能停掉，
+    // 不能用 QTimer::singleShot 排队，否则切页或开新游戏后旧信号仍会执行。
+    QTimer *autoAdvanceTimer = nullptr;
+
     // 结算结果延迟展示期间，玩家可能切页、返回标题或开新游戏，
     // 这些挂起动作必须在离开操作台时取消，不能事后再把玩家拽回旧剧情。
     enum class PendingResult {
