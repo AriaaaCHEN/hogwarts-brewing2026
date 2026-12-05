@@ -95,15 +95,43 @@ void StoryPage::setNode(const QString& nodeId) {
     m_currentLines.clear();
     m_currentLineIndex = 0;
 
+    // 每进一个节点先恢复默认对齐，避免上一个节点留下的排版影响当前节点。
+    m_textLabel->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+
     // 👇 动态切换背景图 + 对应排版
-    // 「转角撞上一个抱书的女孩」hermione_meet_1 和「她叫赫敏·格兰杰」hermione_meet_3
-    // 这两句仍然用分院帽的底图，只有这两句
+    // 这五句统一用学期末的羊皮纸背景。该背景中央是一整块空白羊皮纸，
+    // 台词和「继续」按钮都要收进羊皮纸范围内，不能沿用分院帽底图的坐标。
+    const bool isSemesterEndingScene =
+        nodeId == "hermione_meet_1"
+        || nodeId == "hermione_meet_3"
+        || nodeId == "ending_1"
+        || nodeId == "ending_3"
+        || nodeId == "ending_credit";
+
+    // 其余赫敏场景（hermione_meet_2/4）继续用左上角自带气泡的插画。
     const bool isHermioneScene =
         nodeId.startsWith("hermione_meet")
         && nodeId != "hermione_meet_1"
         && nodeId != "hermione_meet_3";
 
-    if (isHermioneScene) {
+    if (isSemesterEndingScene) {
+        m_bgWidget->setBg(":/assets/images/backgrounds/bg_semester_ending.png");
+
+        m_textLabel->setGeometry(330, 260, 620, 160);
+        m_textLabel->setFont(QFont("Microsoft YaHei", 20));
+        m_textLabel->setStyleSheet("color: #3B2B1F; background: transparent; line-height: 1.5;");
+        m_textLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+
+        m_continueBtn->setGeometry(535, 430, 210, 55);
+        m_continueBtn->setText("继续 →");
+        m_continueBtn->setFont(QFont("Microsoft YaHei", 18, QFont::Bold));
+        m_continueBtn->setStyleSheet(
+            "QPushButton { background-color: transparent; color: #5A3A1B; border: none; }"
+            "QPushButton:hover { color: #D4AF37; background-color: rgba(255, 215, 0, 30); border-radius: 8px; }"
+            "QPushButton:pressed { color: #F5EBD2; }"
+            );
+    }
+    else if (isHermioneScene) {
         // 第三段剧情（进阶魔药之前）：赫敏的场景插画。
         // 这张图左上角自带羊皮纸气泡，台词要放进气泡里，继续按钮放在气泡下方。
         m_bgWidget->setBg(":/assets/images/backgrounds/bg_story_scene_01.png");

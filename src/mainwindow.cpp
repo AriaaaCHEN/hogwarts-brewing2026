@@ -1333,10 +1333,20 @@ void MainWindow::showStory(const QString &nodeId)
     GameData::instance().save().currentNode = nodeId;
     saveGameQuietly("undo:show story");
 
-    hideAllPages();
+    // 连续点击「继续」时剧情页本来就是可见的。此时不要再 hide/show 一次：
+    // Windows 下窗口先隐藏再显示会短暂露出桌面，表现为偶发闪屏。
+    const bool storyPageVisible = m_storyPage->isVisible();
+    if (!storyPageVisible) {
+        hideAllPages();
+    }
 
     m_storyPage->setNode(nodeId);
-    m_storyPage->show();
+
+    if (storyPageVisible) {
+        m_storyPage->raise();
+    } else {
+        m_storyPage->show();
+    }
 }
 
 

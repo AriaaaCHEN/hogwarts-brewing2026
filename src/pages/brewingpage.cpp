@@ -398,7 +398,11 @@ void BrewingPage::onMaterialClicked(const QString &materialId)
     if (isBrewing || materialId.isEmpty()) return;
 
     int index = selectedSlotIndex;
-    if (index < 0 || index >= SLOT_COUNT) index = firstEmptySlot();
+    // 选中的槽位如果已经放了原料，就自动落到下一个空槽。
+    // 这样放完槽位 1 后，即使焦点/选中状态还停在槽位 1，也不用先点槽位 2 才能继续投料。
+    if (index < 0 || index >= SLOT_COUNT || !slotMaterials[index].isEmpty()) {
+        index = firstEmptySlot();
+    }
 
     if (index < 0 || index >= SLOT_COUNT) {
         return;
