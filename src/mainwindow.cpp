@@ -466,6 +466,7 @@ MainWindow::MainWindow(QWidget *parent)
                     m_chatDialog->appendNotice(
                         QStringLiteral("聊天记录未能写入磁盘，重启后可能丢失。请检查磁盘空间或目录权限。"));
                     m_chatSaveFailurePending = false;
+                    m_chatSaveFailureNotified = true;
                 }
 
                 QPoint globalPos =
@@ -746,7 +747,6 @@ bool MainWindow::saveChatHistories()
 
     if (!file.open(QIODevice::WriteOnly)) {
         qWarning() << "聊天历史文件打开失败：" << file.errorString();
-        m_chatSaveFailurePending = true;
         notifyChatSaveFailureIfVisible();
         return false;
     }
@@ -756,32 +756,42 @@ bool MainWindow::saveChatHistories()
     if (bytesWritten != data.size()) {
         qWarning() << "聊天历史写入失败：" << file.errorString();
         file.cancelWriting();
-        m_chatSaveFailurePending = true;
         notifyChatSaveFailureIfVisible();
         return false;
     }
 
     if (!file.commit()) {
         qWarning() << "聊天历史提交失败：" << file.errorString();
-        m_chatSaveFailurePending = true;
         notifyChatSaveFailureIfVisible();
         return false;
     }
 
+    // 成功落盘说明故障已经结束，清掉待提示和“本段已提示”状态；
+    // 否则下次打开聊天还会看到已经过期的保存失败提示。
+    m_chatSaveFailurePending = false;
+    m_chatSaveFailureNotified = false;
     return true;
 }
 
 
 void MainWindow::notifyChatSaveFailureIfVisible()
 {
+    // 同一段连续写盘故障只提示一次；后续每次保存失败不再重复追加。
+    if (m_chatSaveFailureNotified) {
+        m_chatSaveFailurePending = false;
+        return;
+    }
+
     // 窗口没开时保留 m_chatSaveFailurePending，等下次打开聊天再提示
     if (!m_chatDialog || !m_chatDialog->isVisible()) {
+        m_chatSaveFailurePending = true;
         return;
     }
 
     m_chatDialog->appendNotice(
         QStringLiteral("聊天记录未能写入磁盘，重启后可能丢失。请检查磁盘空间或目录权限。"));
     m_chatSaveFailurePending = false;
+    m_chatSaveFailureNotified = true;
 }
 
 

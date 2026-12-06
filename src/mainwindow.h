@@ -80,12 +80,15 @@ private:
     // 聊天历史写盘失败过，等聊天窗口下次出现时补一条提示。
     // 只提示一次，避免每次保存失败都刷屏。
     bool m_chatSaveFailurePending = false;
+    // 当前这一段连续写盘故障是否已经提示过；成功写盘后清零，
+    // 这样下一次新的故障还能再提示一次。
+    bool m_chatSaveFailureNotified = false;
 
     void loadChatHistories();
     bool saveChatHistories();
 
     // 聊天历史写盘失败时，如果聊天窗口正开着就立刻补一条提示；
-    // 窗口没开则保留标记，等下次打开再显示。
+    // 窗口没开则保留标记，等下次打开再显示。同一段连续故障只提示一次。
     void notifyChatSaveFailureIfVisible();
     void ensureChatHistoryInitialized(const QString &charId);
     void trimChatHistory(QJsonArray &history, int historyLimit) const;
