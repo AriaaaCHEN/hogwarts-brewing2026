@@ -15,7 +15,7 @@
 #include <QPixmap>
 #include <QLabel>
 #include <QPushButton>
-#include <QMessageBox>
+#include <QDialog>
 
 // ================= 自定义背景绘制类 =================
 class SortingQuizBackground : public QWidget {
@@ -324,31 +324,69 @@ void SortingPage::onHouseClicked(const QString& house)
         pickText = "赫奇帕奇？忠诚的人最难得。\n可你眼里的那点野心，獾窝里会憋坏的。\n确定吗？";
     }
 
-    // 弹出询问框
-    QMessageBox msgBox(this);
-    msgBox.setWindowTitle("分院帽的考虑");
-    msgBox.setText(pickText);
-    
-    // 设置弹窗的字体和样式，让它看起来有魔法感
-    QFont font("Microsoft YaHei", 16);
-    msgBox.setFont(font);
-    msgBox.setStyleSheet(
-        "QMessageBox { background-color: #F5EBD2; color: #3B2B1F; }"
-        "QPushButton { "
-        "  background-color: #1B4D3E; color: white; "
-        "  border-radius: 8px; padding: 8px 20px; font-size: 14px; "
+    // 自定义确认框：背景使用分院帽的考虑专用羊皮纸图
+    QDialog considerDialog(this);
+    considerDialog.setWindowTitle("分院帽的考虑");
+    considerDialog.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+    considerDialog.setFixedSize(880, 440);
+
+    // 背景图按弹窗尺寸缩放，避免只显示图片左上角
+    QLabel *bgLabel = new QLabel(&considerDialog);
+    bgLabel->setGeometry(0, 0, considerDialog.width(), considerDialog.height());
+    QPixmap bgPixmap(":/assets/images/dialogs/dialog_sorting_hat_consideration_bg_v1.png");
+    if (!bgPixmap.isNull()) {
+        // 按屏幕缩放倍率准备像素，避免高分屏下背景发虚
+        const qreal dpr = considerDialog.devicePixelRatioF();
+        QPixmap scaledBg = bgPixmap.scaled(
+            QSize(qRound(considerDialog.width() * dpr),
+                  qRound(considerDialog.height() * dpr)),
+            Qt::IgnoreAspectRatio,
+            Qt::SmoothTransformation);
+        scaledBg.setDevicePixelRatio(dpr);
+        bgLabel->setPixmap(scaledBg);
+    } else {
+        qWarning() << "分院帽确认框背景图加载失败";
+        bgLabel->setStyleSheet("background-color: #F5EBD2;");
+    }
+    bgLabel->lower();
+
+    // 正文放在羊皮纸中上部，避开四周装饰
+    QLabel *textLabel = new QLabel(pickText, &considerDialog);
+    textLabel->setGeometry(110, 65, 660, 210);
+    textLabel->setWordWrap(true);
+    textLabel->setAlignment(Qt::AlignCenter);
+    textLabel->setFont(QFont("Microsoft YaHei", 19));
+    textLabel->setStyleSheet("color: #3B2B1F; background: transparent;");
+
+    // 两个按钮对准背景图右下角预留的绿色按钮凹槽
+    const QString buttonStyle =
+        "QPushButton {"
+        "  background-color: transparent; color: #F5EBD2;"
+        "  border: none; font-size: 18px; font-weight: bold;"
         "}"
-        "QPushButton:hover { background-color: #2A623D; }"
-    );
+        "QPushButton:hover { background-color: rgba(255, 215, 0, 35); border-radius: 12px; }"
+        "QPushButton:pressed { background-color: rgba(0, 0, 0, 45); border-radius: 12px; }";
 
-    // 加上“确定”和“再想想”按钮
-    QPushButton *yesBtn = msgBox.addButton("就选这个！", QMessageBox::YesRole);
-    msgBox.addButton("我再想想", QMessageBox::NoRole);
-    
-    msgBox.exec();
+    QPushButton *yesBtn = new QPushButton("就选这个！", &considerDialog);
+    yesBtn->setGeometry(405, 287, 167, 68);
+    yesBtn->setStyleSheet(buttonStyle);
+    yesBtn->setCursor(Qt::PointingHandCursor);
+    yesBtn->setDefault(true);
 
-    // 判断玩家点了哪个
-    if (msgBox.clickedButton() == yesBtn) {
+    QPushButton *noBtn = new QPushButton("我再想想", &considerDialog);
+    noBtn->setGeometry(585, 287, 170, 68);
+    noBtn->setStyleSheet(buttonStyle);
+    noBtn->setCursor(Qt::PointingHandCursor);
+
+    connect(yesBtn, &QPushButton::clicked, &considerDialog, &QDialog::accept);
+    connect(noBtn, &QPushButton::clicked, &considerDialog, &QDialog::reject);
+
+    // 居中到分院页上方
+    const QPoint center = mapToGlobal(rect().center());
+    considerDialog.move(center - considerDialog.rect().center());
+    yesBtn->setFocus();
+
+    if (considerDialog.exec() == QDialog::Accepted) {
         // 玩家确定，发信号切页
         emit finished(house);
     } else {
