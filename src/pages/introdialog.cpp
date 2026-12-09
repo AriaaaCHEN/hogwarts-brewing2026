@@ -83,10 +83,8 @@ IntroDialog::IntroDialog(QWidget *parent)
         move(screenRect.center().x() - width() / 2, screenRect.center().y() - height() / 2);
     }
 
-    // 半透明遮罩
-    QWidget *maskWidget = new QWidget(this);
-    maskWidget->setGeometry(0, 0, 1280, 720);
-    maskWidget->setStyleSheet("background-color: rgba(0, 0, 0, 153);");
+    // 不再绘制全屏半透明遮罩：之前的 rgba(0,0,0,153) 会在窗口范围内形成一圈黑框。
+    // 现在整块蒙层透明，只有中央的羊皮纸面板显示，四周直接透出背后的标题页。
 
     // 中央背景面板 (尺寸 900x580)
     IntroBackgroundPanel *panel = new IntroBackgroundPanel(this);
